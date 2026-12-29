@@ -2,9 +2,22 @@
 
 # Creator Vault
 
-A local-first password manager and authenticator with an inbox for agent sign-in requests. An agent can ask for help with a specific account. The owner controls the decision. The agent tools have no endpoint for reading passwords, setup keys or codes.
+A local-first password manager and authenticator for **personal, private use by one owner**. Agents can ask for sign-in help. You decide which account to use. The agent tools cannot read your passwords, authenticator keys or codes.
 
 [Motion with sound](assets/creator-vault.mp4) &nbsp; [Operating guide](docs/operating-guide.md) &nbsp; [Security](SECURITY.md)
+
+## Private deployment
+
+You can run your own copy on **ChatGPT Sites** with owner-only access, or on **Cloudflare Workers** with D1, Cloudflare Access and a verified identity adapter. This repository includes the Worker and database migrations. You supply the private hosting configuration and access controls.
+
+[Check your deployment](docs/private-deployment.md) before adding data. Never expose the development server or an unprotected Worker to the internet.
+
+## Sync your devices
+
+1. In the browser that holds your saved logins, unlock the vault and choose **Set up sync → Turn on sync**. Wait for **Synced**.
+2. On another trusted device, open the same private URL with the same account in a fresh browser profile. Choose **Open synced vault**, enter the vault passphrase there and select **Open & sync**.
+
+Each device keeps an encrypted copy. Changes sync while the vault is open and unlocked. Drafts stay local. Agents can request help without a synced copy or your passphrase.
 
 ## Reproduce a missed instruction
 
