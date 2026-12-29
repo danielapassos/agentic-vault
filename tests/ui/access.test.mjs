@@ -2,7 +2,7 @@ import test from 'node:test';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {session} from './helpers.mjs';
-import {reviewFixture,requestHandle} from '../review-fixture.mjs';
+import {browserHeaders,reviewFixture,requestHandle} from '../review-fixture.mjs';
 import {allow,action,close,permissions} from './permissions-helper.mjs';
 const seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 const first='first@example.invalid',second='another@example.invalid';
@@ -114,7 +114,7 @@ test('a synced second profile can review a matched login and revoke a handoff, a
  const options={syncNetwork:async(path,opts)=>{
    if(path==='/api/task-reviews')return f.syncNetwork(path,opts);
    assert.equal(path,'/api/vault-sync');log.push(opts.body);
-   return f.send(path,JSON.parse(opts.body),{...opts.headers,origin:'https://vault.example'});
+   return f.send(path,JSON.parse(opts.body),browserHeaders(opts));
  }};
  const v=await session(t,options),w=await session(t,options),other=await session(t,options);
  const pass=randomUUID(),secret=randomUUID();

@@ -3,6 +3,15 @@ import {localDB} from '../scripts/store.mjs';
 import app from '../worker/index.js';
 import assert from 'node:assert/strict';
 const origin='https://vault.example',actor='synthetic-owner';
+// Model same-origin POSTs under the vault document's no-referrer default.
+// Fetch §3.2 turns Origin into null if an explicit origin-safe policy is absent.
+export function browserHeaders(opts){
+ assert.equal(opts.method,'POST');assert.equal(opts.mode,'same-origin');
+ assert.equal(opts.credentials,'same-origin');assert.equal(opts.redirect,'error');
+ assert.equal(opts.cache,'no-store');assert(!new Headers(opts.headers).has('origin'));
+ const policy=opts.referrerPolicy||'no-referrer';
+ return {...opts.headers,'sec-fetch-site':'same-origin',origin:policy==='no-referrer'?'null':origin};
+}
 export const standard={task:'creator',platform:'instagram',signal:'login'};
 export const requestHandle=(binding,id)=>createHash('sha256').update(JSON.stringify(['request-only/v1',binding,id])).digest('hex').slice(0,32);
 export const grantBody=(params={})=>({op:'grant',binding:randomBytes(16).toString('hex'),task:'creator',platform:'instagram',
@@ -47,7 +56,7 @@ export function reviewFixture(t){
    assert.equal(opts.credentials,'same-origin');assert.equal(opts.cache,'no-store');assert.equal(opts.redirect,'error');
    assert.equal(opts.headers['x-creator-inbox'],'1');
    const body=JSON.parse(opts.body);log.push(body);
-   return send(path,body,{...opts.headers,origin});
+   return send(path,body,browserHeaders(opts));
  };
  return {send,inbox,list,decision,request,read,rpc,syncNetwork,log,grant,setup,DB};
 }

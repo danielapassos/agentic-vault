@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {browserHeaders} from '../review-fixture.mjs';
 import {localDB} from '../../scripts/store.mjs';
 import app from '../../worker/index.js';
 import {legacySession,session} from './helpers.mjs';
@@ -15,7 +16,7 @@ function server(t){
     assert.equal(options.redirect,'error');assert.equal(options.mode,'same-origin');
     sent.push(options.body);if(state.offline)throw Error();
     const origin='https://vault.example';
-    const headers={...options.headers,origin,'oai-authenticated-user-id':'synthetic-owner'};
+    const headers={...browserHeaders(options),'oai-authenticated-user-id':'synthetic-owner'};
     const res=await app.fetch(new Request(origin+path,{method:options.method,body:options.body,headers}),{DB});
     if(state.lost&&JSON.parse(options.body).op==='put'){state.lost=false;throw Error()}
     if(state.alter){
@@ -222,4 +223,22 @@ test('the owner can dismiss the original-device setup without sending a vault or
  v.click(v.get('sync').querySelector('[data-close]'));
  assert.equal(v.get('sync').open,false);
  assert.deepEqual(await v.record(),initial);assert.deepEqual(cloud.sent,[]);
+});
+
+test('a denied sync pauses updates, keeps encrypted edits and resumes only on an explicit retry',async t=>{
+ const cloud=server(t),pass=randomUUID();let denied=false;const ops=[];
+ const a=await session(t,{syncNetwork:async(path,options)=>{
+   ops.push(JSON.parse(options.body).op);
+   return denied?Response.json({error:'unavailable'},{status:403}):cloud.syncNetwork(path,options);
+ }});
+ await create(a,pass);await start(a);
+ denied=true;await rename(a,'Pending local edit');
+ await a.until(()=>a.get('syncBadge').textContent==='Sync paused','denied sync');
+ const pending=await a.record();assert(pending.sync.dirty);
+ a.click('syncQuick');assert.match(a.get('syncDetail').textContent,/Site denied/);
+ assert.deepEqual(ops,['put','put']);
+ denied=false;a.click('syncSubmit');
+ await a.until(()=>a.get('syncBadge').textContent==='Synced','manual retry');
+ assert.equal((await a.record()).file,pending.file);assert(await isClean(a));
+ assert.deepEqual(ops,['put','put','put']);
 });

@@ -159,9 +159,11 @@ async function loadAccess(notice='',preferred=null,activity=false){
     accessPanel('Agent access','accessHome');accessTab(activity);message('accessStatus',notice);
     accessBusy=false;
     if(!activity&&preferredAccount&&!full&&!activePermissions.some(r=>r.account===preferredAccount))configureRule();
-  }catch{
+  }catch(err){
     if(!currentAccess(n))return;
-    accessBusy=false;message('accessStatus',notice);message('accessError','Couldn’t check permissions. Connect to your private Site and refresh.');show('accessRetry');
+    accessBusy=false;message('accessStatus',notice);
+    message('accessError',err.message==='siteDenied'?siteDenied:'Couldn’t load permissions. Refresh to check again.');
+    show('accessRetry');
   }
 }
 function openAccess(entry=null,tab=false){
@@ -240,7 +242,7 @@ async function changeAccess(body,notice,scope=null){
   }catch(err){
     if(!currentAccess(n))return;
     message('accessStatus');accessBusy=false;
-    message('accessError',({changed:'This permission changed or expired. Refresh before continuing.',
+    message('accessError',({siteDenied,changed:'This permission changed or expired. Refresh before continuing.',
       version:'This vault changed. Lock and unlock to review the latest logins.',
       sync:'Review sync changes before adding a permission.'})[err.message]||'Couldn’t confirm the change. Refresh before trying again.');
     show('accessRetry');show('accessForm',false);show('accessConfirm',false);

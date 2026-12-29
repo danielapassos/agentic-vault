@@ -13,12 +13,12 @@ function cancelSync(){
 }
 function paintSync(){
   const label=link?({
-    checking:'Syncing…',changed:'Changes on both devices',gone:'Synced copy removed',
+    checking:'Syncing…',denied:'Sync paused',changed:'Changes on both devices',gone:'Synced copy removed',
     unreadable:'Different vault detected',offline:'Sync paused',waiting:'Update available'
   })[syncState]||(link.dirty?'Waiting to sync':'Synced'):'Set up sync';
   text('syncBadge',label);text('syncSetting',link?label:'This browser only');
   text('syncAction',!revision?'Open':link?'Manage':'Set up');
-  $('syncQuick').dataset.alert=String(needsReview()||syncState==='offline');
+  $('syncQuick').dataset.alert=String(needsReview()||syncState==='offline'||syncState==='denied');
 }
 function setSync(value){
   syncState=value;paintSync();
@@ -30,7 +30,7 @@ function showSync(view){
   const manage=view==='manage',join=view==='join',enable=view==='enable';
   const change=enable&&!!device;
   const summary={
-    checking:'Checking for changes…',offline:'Couldn’t reach your private Site. Your local changes are safe. Try again when connected.',
+    checking:'Checking for changes…',denied:siteDenied,offline:'Couldn’t reach your private Site. Your local changes are safe. Try again when connected.',
     changed:'Both devices made changes. Nothing was overwritten. Back up this browser before switching copies, or disconnect to keep these edits here.',
     unreadable:'This browser can’t unlock the synced copy. Your local vault is intact. Open the other copy in a new browser profile with its passphrase.',
     gone:'The synced copy no longer exists. This browser has kept its local vault. Stop sync here before creating another sync copy.',
@@ -75,9 +75,9 @@ async function syncCall(op,base,file){
   const controller=new AbortController();syncController=controller;
   const timer=setTimeout(()=>controller.abort(),10000);
   try{
-    const res=await fetch('/api/vault-sync',{method:'POST',mode:'same-origin',credentials:'same-origin',
-      redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal,
+    const res=await fetch('/api/vault-sync',{...privatePost,signal:controller.signal,
       headers:{'content-type':'application/json','x-creator-sync':'1'},body:JSON.stringify(body)});
+    requireSiteAccess(res);
     if(!res.ok&&res.status!==409)throw Error('offline');
     const response=await res.json();
     if(op==='exists'){
@@ -95,7 +95,7 @@ async function syncCall(op,base,file){
 const linkedTo=reply=>({base:reply.revision,modified:reply.modified,dirty:false});
 function scheduleSync(ms=150){
   clearTimeout(syncTimer);
-  if(!link||!unlocked||document.hidden||needsReview())return;
+  if(!link||!unlocked||document.hidden||needsReview()||syncState==='denied')return;
   syncTimer=setTimeout(()=>syncNow(false),ms);
 }
 function canRefresh(){
@@ -140,7 +140,7 @@ async function syncNow(manual=false){
   if(busy||(!link.dirty&&!canRefresh())){scheduleSync(3500);return}
   const at=epoch;
   setSync('checking');
-  syncTask=exchange(at).catch(()=>{if(at===epoch)setSync('offline')}).finally(()=>{
+  syncTask=exchange(at).catch(err=>{if(at===epoch)setSync(err.message==='siteDenied'?'denied':'offline')}).finally(()=>{
     if(at!==epoch)return;
     syncTask=null;$('syncSubmit').disabled=false;
     scheduleSync(syncState==='waiting'?3500:30000);
@@ -173,9 +173,9 @@ async function reviewSync(){
     if(result.available){text('syncDetail','Check again to open the synced vault.');show('syncSubmit');return}
     text('syncDetail','Use the same private Site and ChatGPT account on both devices.');
     message('syncError','No synced vault yet. In the browser with your saved logins, unlock the vault and choose Set up sync, then Turn on sync. Wait for Synced before checking again here.');
-  }catch{
+  }catch(err){
     if(!active())return;
-    text('syncDetail','Couldn’t check this Site. Check your connection and sign-in.');
+    text('syncDetail',err.message==='siteDenied'?siteDenied:'Couldn’t check this Site. Check your connection and sign-in.');
   }
   if(active())show('syncSubmit');
 }
@@ -260,6 +260,7 @@ $('syncForm').addEventListener('submit',async event=>{
     if(at!==epoch)return;
     if(action==='join')terminate();
     const reasons={
+      siteDenied,
       reused:'Choose a vault passphrase different from your saved passwords.',
       missing:'No synced vault yet. Turn on sync in Settings on the device with your saved logins.',
       exists:'A synced vault already exists. Neither copy was overwritten. Open it in an empty browser profile to compare them.',

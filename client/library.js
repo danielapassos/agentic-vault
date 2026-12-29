@@ -5,6 +5,15 @@ const on=(id,fn)=>$(id).addEventListener('click',fn);
 const show=(id,flag=true)=>{$(id).hidden=!flag};
 const text=(id,value)=>{$(id).textContent=value};
 const message=(id,value='')=>{text(id,value);show(id,!!value)};
+// Fetch §3.2 can serialize Origin as null on non-CORS POSTs with
+// no-referrer. Keep the document private and send only the origin to
+// these two same-origin routes. Never relax the server's Origin check.
+const privatePost=Object.freeze({method:'POST',mode:'same-origin',credentials:'same-origin',
+  redirect:'error',cache:'no-store',referrerPolicy:'strict-origin'});
+const siteDenied='This Site denied the request. Reload the private Site in this browser and sign in if asked.';
+function requireSiteAccess(response){
+  if(response.status===401||response.status===403)throw Error('siteDenied');
+}
 const workerSource=/*WORKER*/;
 /*STORAGE*/
 

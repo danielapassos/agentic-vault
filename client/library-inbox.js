@@ -50,9 +50,9 @@ async function inboxPost(data){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),10000);
   try{
-    const result=await fetch('/api/task-reviews',{method:'POST',mode:'same-origin',credentials:'same-origin',
-      cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,
+    const result=await fetch('/api/task-reviews',{...privatePost,signal:controller.signal,
       headers:{'content-type':'application/json','x-creator-inbox':'1'},body:JSON.stringify(data)});
+    requireSiteAccess(result);
     if(!result.ok)throw Error(result.status===409?'changed':'connection');
     const out=await result.json();
     if(op==='list'){
@@ -156,9 +156,9 @@ async function loadReviews(notice=''){
     show('recentPanel',items.length>pending.length);show('reviewBlank',!pending.length);
     message('inboxCount',pending.length?String(pending.length):'');
     message('inboxStatus',notice);
-  }catch{
+  }catch(err){
     if(generation!==reviewEpoch)return;
-    message('inboxCount');message('inboxStatus',notice);message('inboxError','Couldn’t check requests. Refresh when connected.');
+    message('inboxCount');message('inboxStatus',notice);message('inboxError',err.message==='siteDenied'?siteDenied:'Couldn’t check requests. Refresh when connected.');
   }finally{if(generation===reviewEpoch){inboxBusy=false;updateReviewButtons()}}
 }
 async function openInbox(fromLink=false){
@@ -170,8 +170,8 @@ async function openInbox(fromLink=false){
     const start=lastActivity;
     let count;
     try{count=(await reviewCall('list')).items.filter(r=>r.state==='pending').length}
-    catch{
-      if(at===epoch&&!document.hidden&&!document.querySelector('dialog[open]'))notify('Couldn’t check agent requests. Try again from Agent requests.');
+    catch(err){
+      if(at===epoch&&!document.hidden&&!document.querySelector('dialog[open]'))notify(err.message==='siteDenied'?siteDenied:'Couldn’t check agent requests. Try again from Agent requests.');
       return;
     }
     if(at!==epoch||document.hidden||generation!==reviewEpoch)return;
@@ -201,7 +201,7 @@ async function decideReview(op){
     inboxBusy=false;updateReviewButtons();
     $('allowHandoff').disabled=$('pairFromReview').disabled=$('declineReview').disabled=$('cancelHandoff').disabled=true;
     $('reviewMatch').checked=false;viewing=null;
-    message('inboxError',e.message==='changed'?'Already handled, revoked or expired. Return to all requests.':e.message==='sync'||e.message==='version'?'Review the latest vault and sync changes before approving.':'Couldn’t confirm the decision. Refresh all requests before trying again.');
+    message('inboxError',e.message==='siteDenied'?siteDenied:e.message==='changed'?'Already handled, revoked or expired. Return to all requests.':e.message==='sync'||e.message==='version'?'Review the latest vault and sync changes before approving.':'Couldn’t confirm the decision. Refresh all requests before trying again.');
   }
 }
 on('requestList',openInbox);on('manageInbox',openInbox);on('inboxAccess',()=>openAccess());
