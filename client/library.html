@@ -155,6 +155,7 @@
   <p class="small" id="confirmationHint" hidden>Enter this code on the account’s setup screen to finish linking it.</p>
   <div class="accessLinks">
     <button id="entryAccess" class="text" hidden><!--i:spark-->Agent access</button>
+    <button id="openDevice" class="text" hidden><!--i:device-->Phone AutoFill</button>
     <button id="openFill" class="text" hidden><!--i:key-->Agent autofill</button>
   </div>
   <div class="buttons"><button id="remove" class="danger">Delete</button><button id="edit" class="secondary">Edit</button></div>
@@ -167,6 +168,7 @@
 </dialog>
 
 <!--SYNC_DIALOG-->
+<!--BRIDGES_DIALOG-->
 <!--FILL_DIALOG-->
 <!--INBOX_DIALOG-->
 <!--ACCESS_DIALOG-->
@@ -184,6 +186,7 @@
   <button id="verifyAction" class="text wide" hidden>Verify backup</button>
   <p id="verifyStatus" class="small" role="status" hidden></p>
   <details><summary>How verification codes work</summary><p class="small">Choose Codes, then Add code. Select a login or make a new one. Enter the authenticator setup key or choose a QR image, then confirm the new code on that service. Supports six-digit SHA-1 codes every 30 seconds.</p></details>
+  <button id="settingsBridges" class="text wide" type="button" aria-haspopup="dialog">Test sign-in bridges</button>
   <details><summary>Agent autofill</summary><p class="small">Open a saved Instagram, Threads or TikTok login with an exact website, username and password. Choose Agent autofill to pair your private Creator Access app.</p><a href="/guide#autofill">Setup and limitations</a></details>
   <details><summary>Agent requests</summary><p class="small">Agents can request a private handoff and check its status. You decide each time. They cannot open your logins or codes.</p><button class="text" id="manageInbox" type="button">Review requests</button><a href="/guide" class="guideLink">Agent guide</a><a href="/agents" id="agents">Fictional checks and WebMCP</a></details>
 </dialog>

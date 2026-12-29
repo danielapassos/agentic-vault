@@ -19,6 +19,10 @@ You can run your own copy on **ChatGPT Sites** with owner-only access, or on **C
 
 Each device encrypts your logins and authenticator keys locally. Only the encrypted snapshot and its sync metadata go to your private server. Your passphrase and unfinished drafts stay on your device.
 
+## Try the [sign-in bridges](docs/bridges.md)
+
+Open **Settings → Test sign-in bridges**. Try a fictional encrypted KeePass file for phone AutoFill or send a sample to a local Creator Access demo. Neither test needs an account password or API funds. A real export creates a permanent copy for one login and excludes verification keys.
+
 ## Sign in with a device password manager
 
 Open `/guide#secure-form`, choose a task and website, and copy the instruction into that private conversation. It asks for the browser’s secure form in the original session. If offered, check the domain and choose a saved login from a supported password manager. A remote desktop alone does not provide this form. [OpenAI browser sign-in](https://learn.chatgpt.com/docs/browser) describes supported options.
@@ -79,7 +83,7 @@ npm --prefix tests/ui ci --ignore-scripts
 npm run test:ui
 ```
 
-Only the UI tests need npm dependencies. To exercise the optional Python companion and the 2 cross-language checks with mocked transports, use a clean environment without credentials.
+Only the UI tests need npm dependencies. To exercise the optional Python companion and the three cross-language checks with fictional data, use a clean environment without credentials.
 
 ```sh
 cd companion/source
@@ -88,10 +92,11 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q
 PYTHONPATH=. .venv/bin/python ../../tests/interop.py
 PYTHONPATH=. .venv/bin/python ../../tests/interop-standby.py
+.venv/bin/python -IB ../../scripts/test-bridges.py
 ```
 
 Changes to the bundled companion change its archive digest and therefore the guide. See [how to review a new index](docs/reviewing-the-guide.md) before updating pins.
 
 ## License
 
-[MIT](LICENSE). The bundled [jsQR 1.4.0](client/vendor/README.md) keeps its [Apache 2.0 license](client/vendor/jsQR-LICENSE.txt).
+[MIT](LICENSE). The bundled [jsQR 1.4.0](client/vendor/README.md) keeps its [Apache 2.0 license](client/vendor/jsQR-LICENSE.txt). The [AutoFill writer dependencies](client/vendor/device-LICENSE.txt) use MIT licenses.

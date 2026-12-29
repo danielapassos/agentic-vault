@@ -197,6 +197,20 @@ async function run(m){
       if(!seed)throw Error();
       return {seed};
     }
+    case 'sendDeviceCopy':{
+      // A separate permanent copy always needs fresh owner verification. Never
+      // forward the vault passphrase, a setup key or other entries to the writer.
+      if(!(m.port instanceof MessagePort)||m.consent!==true||!entry?.password||!entry.username||
+        entry.origin!==m.origin||entry.username!==m.username||!supportedOrigins.includes(entry.origin)||
+        !safeText(m.filePass,512)||m.filePass.trim().length<20||m.filePass.trim()!==m.filePass||
+        m.filePass.toLowerCase()==='studio practice file 2026'||!safeText(m.pass,512)||m.pass.trim()===m.filePass||
+        !await samePassphrase(m.pass)||items.some(i=>i.password.trim()===m.filePass||
+          i.seed&&i.seed===m.filePass.toUpperCase().replace(/[\s=-]/g,''))||
+        !key||Date.now()>=deadline)throw Error();
+      m.port.postMessage({origin:entry.origin,username:entry.username,password:entry.password,filePass:m.filePass});
+      m.port.close();
+      return {sent:true};
+    }
     case 'inspectStandby':case 'sealStandby':
     case 'inspectPair':case 'sealFill':return prepareFill(entry,m);
     case 'touch':return {deadline};

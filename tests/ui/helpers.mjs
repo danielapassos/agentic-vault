@@ -80,7 +80,7 @@ export async function session(t,{db=fixture(),credentials=null,owner='synthetic-
   };
   Object.defineProperties(w,{crypto:{value:webcrypto},isSecureContext:{value:true},indexedDB:{value:db}});
   const asyncMissing=async()=>{network.push(1);throw Error()};
-  Object.assign(w,{TextDecoder,TextEncoder,Blob,fetch:syncNetwork||asyncMissing,
+  Object.assign(w,{TextDecoder,TextEncoder,Blob,MessageChannel,fetch:syncNetwork||asyncMissing,
     Worker:class {
       constructor(url){
         const blob=blobs.get(url);assert(blob);
@@ -96,7 +96,7 @@ export async function session(t,{db=fixture(),credentials=null,owner='synthetic-
         };
         this.thread=start();
       }
-      async postMessage(data){(await this.thread).postMessage(data)}
+      async postMessage(data,transfer=[]){(await this.thread).postMessage(data,transfer)}
       async terminate(){const thread=await this.thread;live.delete(thread);await thread.terminate()}
     }
   });

@@ -24,7 +24,8 @@ test('guide choices, warning presets and the copyable task prompt need no vault,
  }
  for(const anchor of doc.querySelectorAll('a[href^="#"]'))assert(get(anchor.hash.slice(1)));
  const privateLinks=doc.querySelectorAll('a[href="/"],a[href^="/#"],a[href$="/#access"]');
- assert.equal(privateLinks.length,8);
+ assert.equal(privateLinks.length,9);
+ assert.equal(doc.querySelectorAll('a[href="/#bridges"]').length,1);
  for(const link of privateLinks)assert.match(link.getAttribute('aria-label')||link.textContent,/^Owner only · /);
  assert.equal(doc.querySelector('header nav span').textContent,'Owner only');
  assert.match(doc.querySelector('a[href$="/#access"][target="_blank"]').textContent,/^Owner only · /);

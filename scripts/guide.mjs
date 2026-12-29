@@ -17,7 +17,7 @@ const taskSetup=`<div class="taskSetup" id="secure-form">
  </div>
  <p class="small" id="taskLimit"></p>
  <code id="requestDirective"></code>
- <div class="links"><button class="primary" id="copyReviewDirective">Copy instructions</button><a href="/#access" id="openPermissions" hidden>Owner only · Manage permissions</a><a href="/#requests">Owner only · Review requests</a></div>
+ <div class="links"><button class="primary" id="copyReviewDirective">Copy instructions</button><a href="/#access" id="openPermissions" hidden>Owner only · Manage permissions</a><a href="/#requests">Owner only · Review requests</a><a href="/#bridges">Owner only · Test sign-in bridges</a></div>
  <p role="status" class="small" id="requestCopyStatus" hidden></p>
 </div>`;
 const downloadPath='/creator-access.zip';

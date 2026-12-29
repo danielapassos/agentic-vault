@@ -1,0 +1,65 @@
+<dialog id="bridges" aria-labelledby="bridgesTitle">
+  <div class="bar"><h2 id="bridgesTitle" tabindex="-1">Sign-in bridges</h2><button type="button" data-close aria-label="Close sign-in bridges"><!--i:close--></button></div>
+  <p class="small">Both tests use a fictional login. No live sign-in or API charges.</p>
+  <div class="switch" role="group" aria-label="Browser destination">
+    <button id="bridgePhone" type="button" aria-pressed="true">This chat</button>
+    <button id="bridgeOther" type="button" aria-pressed="false">Separate browser</button>
+  </div>
+  <section id="phonePath">
+    <h3><!--i:device-->Phone AutoFill</h3>
+    <p class="small">ChatGPT must offer its secure sign-in form for phone AutoFill. A remote login screen alone won’t work.</p>
+    <button type="button" class="primary wide" id="tryDevice">Test encrypted file</button>
+    <div id="deviceExample" hidden>
+      <p class="small">Open the sample in a KeePass-compatible app like KeePassium. Use this public practice password.</p>
+      <code>Studio practice file 2026</code>
+      <button type="button" class="secondary wide" id="saveExample">Save sample .kdbx</button>
+    </div>
+    <details><summary>Use your own login</summary>
+      <p class="small">Already in your phone’s password manager? Skip the file. Otherwise, unlock Vault, open one saved login and choose Phone AutoFill. Apple Passwords can’t open .kdbx directly.</p>
+      <p class="small">Open the file in a trusted KeePass app. On iPhone, enable that app in Settings → General → AutoFill &amp; Passwords. Check the website and account before filling. Keep verification codes private.</p>
+      <a href="/guide#secure-form">Prepare instructions for your chat</a>
+    </details>
+    <details><summary>No secure form?</summary>
+      <p class="small">Stop there. Vault can’t fill a remote tab directly. If you choose manual takeover separately, use the original login page yourself. On a second screen, TikTok may offer a QR code you can scan in its app. Never share the QR image. Stop at any warning or account mismatch.</p>
+    </details>
+  </section>
+  <section id="otherPath" hidden>
+    <h3><!--i:key-->Creator Access</h3>
+    <p class="small">Check that a temporary recipient on this device can open one encrypted sample.</p>
+    <button type="button" class="primary wide" id="tryDelivery">Test one-use delivery</button>
+    <details><summary>Test with your own computer</summary>
+      <p class="small">On your trusted computer, run the offline Creator Access demo. Select its public Studio request here and type the matching fingerprint from that terminal. Take only the sample file back to the demo.</p>
+      <a href="/guide#autofill">Creator Access setup</a>
+      <form id="practicePair" autocomplete="off">
+        <label>Studio request<input type="file" id="practiceFile" accept=".cvpair"></label>
+        <label>Fingerprint<input id="practicePrint" type="text" maxlength="20" placeholder="12 characters" autocapitalize="off" spellcheck="false"></label>
+        <button type="submit" class="secondary wide" id="tryComputer">Prepare sample .cvfill</button>
+      </form>
+      <button type="button" class="secondary wide" id="saveComputer" hidden>Save sample .cvfill</button>
+    </details>
+    <details><summary>How live sign-in works</summary>
+      <p class="small">Creator Access can submit an approved login to its own Agents API browser. It can’t sign in your original chat tab. A live run requires separate approval for that one run and its API cost. Stop for security checks.</p>
+      <a href="/guide#autofill">Review requirements</a>
+    </details>
+  </section>
+  <p id="bridgeStatus" role="status" class="small" hidden></p>
+  <p id="bridgeError" role="alert" class="error" hidden></p>
+</dialog>
+
+<dialog id="deviceCopy" aria-labelledby="deviceTitle">
+  <div class="bar"><h2 id="deviceTitle">Phone AutoFill</h2><button type="button" data-close aria-label="Close Phone AutoFill"><!--i:close--></button></div>
+  <div class="rows"><div class="row"><div><span id="deviceSite"></span><bdi id="deviceUser"></bdi></div></div></div>
+  <p class="small">Save one encrypted copy for a trusted KeePass app. Only the website, username and password travel. Codes stay in Vault.</p>
+  <form id="autoCopyForm" autocomplete="off" novalidate>
+    <label>Vault passphrase<input id="deviceAuth" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>New file password<input id="filePassword" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="fileHint"></label>
+    <p id="fileHint" class="small">Use at least 20 characters and a different password from your vault and logins. You’ll need it in the KeePass app.</p>
+    <label>Confirm file password<input id="fileAgain" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" id="deviceConsent">I’m saving a permanent copy. Vault can’t update or revoke it.</label>
+    <button type="submit" class="primary wide" id="prepareDevice">Encrypt one login</button>
+  </form>
+  <button type="button" id="saveDevice" class="primary wide" hidden>Save encrypted .kdbx</button>
+  <p id="deviceStatus" class="small" role="status" hidden></p>
+  <p id="deviceError" class="error" role="alert" hidden></p>
+  <p class="small">Keep the file and password private. No agent gains access.</p>
+</dialog>

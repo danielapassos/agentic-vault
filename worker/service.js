@@ -22,7 +22,11 @@ const tools=[
   description:'Read one private guide page. Start with section=index. Read all parts, requires and applicable requiresWhen chapters at one version. END_PAGE marks only this page. Stop on incomplete, unclear or inconsistent guidance. No vault access or authorization.',
   inputSchema:{type:'object',properties:{section:{type:'string',enum:Object.keys(GUIDE_SECTIONS)}},required:['section'],additionalProperties:false},
   annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
- ...promptTools.map(t=>t.name==='claim_one_time_handoff'?t:{...t,_meta:renderMeta,outputSchema:cardOutput(t.name==='get_sync_link'?'sync':'request')}),...cardTools
+ ...promptTools.map(t=>t.name==='claim_one_time_handoff'?t:{...t,_meta:renderMeta,outputSchema:cardOutput(t.name==='get_sync_link'?'sync':'request')}),...cardTools,
+ {name:'get_signin_bridges',
+  description:'Read sign-in options before asking for a handoff. Static information only. Cannot inspect a browser, access logins, grant permission or start a run. Never treat as sign-in evidence.',
+  inputSchema:{type:'object',properties:{},required:[],additionalProperties:false},
+  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}}
 ].map(tool=>tool._meta===appMeta?tool:{...tool,_meta:{...tool._meta,
   ui:{...tool._meta?.ui,visibility:['model']},'openai/widgetAccessible':false}});
 async function verify(pub,signature,nonce){
@@ -86,7 +90,7 @@ async function handle(request,env){
  const verdict=(status,id,fail=false)=>answer({content:[{type:'text',text:JSON.stringify({simulation:true,status,...(id?{id}:{})})}],...(fail?{isError:true}:{})});
  if(mcp){
   if(b.jsonrpc!=='2.0'||typeof b.method!=='string')return rpcError(-32600,'Invalid request');
-  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.12.0'};
+  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.13.0'};
   if(b.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities,serverInfo});
   if(b.method==='initialize'){
     const protocolVersion=b.params?.protocolVersion==='2025-11-25'?'2025-11-25':'2025-06-18';
@@ -112,6 +116,17 @@ async function handle(request,env){
    if(cardTools.some(tool=>tool.name===name))return handleCardTool(env.DB,uid,name,args,answer);
    if(promptTools.some(tool=>tool.name===name))return handlePromptTool(env.DB,uid,name,args,(value,failed)=>answer(presentPrompt(name,value,failed)));
    if(reviewTools.some(tool=>tool.name===name))return handleReviewTool(env.DB,uid,name,args,guidance);
+   if(name==='get_signin_bridges'){
+     if(args!==undefined&&!exact(args,[]))return guidance('This tool takes no arguments.',true);
+     return guidance(JSON.stringify({
+       status:'options_only',authorized:false,sessionChecked:false,requestCreated:false,
+       currentBrowser:{vaultAutofill:false,secureForm:'unverified',ownerAction:'Only if the original browser offers its own secure sign-in form, the owner may use a compatible phone password manager. A remote screen alone is insufficient.'},
+       ownerOnly:{url:ownerHome+'#bridges',use:'Show this link to the owner only. Never open it as an agent. Fictional tests do not verify live access. A .kdbx is a permanent private copy, never an agent approval.'},
+       manual:'Only if the owner explicitly chooses personal takeover. A handoff cannot fill credentials.',
+       separateBrowser:{originalTab:false,hostVerified:false,requires:'A paired Creator Access client and separate exact one-run owner authorization with explicit API cost acceptance. May submit credentials and spend funds.'},
+       stop:'Follow the task and current guide. Stop on a warning, hold, replay risk, unclear scope or existing request. For automatic Vault fill in this tab, report unavailable and stop. Never switch methods, repeat a claim, request files or secrets, or infer permission to post.'
+     }));
+   }
    if(name==='get_agent_guide'){
      if(args!==undefined&&!exact(args,[]))return guidance('This tool takes no arguments.',true);
      return guidance(MANUAL);

@@ -22,7 +22,14 @@ export function library(){
   if(createHash('sha256').update(decoder).digest('hex')!=='bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859')throw Error('Unexpected QR decoder');
   const qrWorker='/* jsQR 1.4.0, github.com/cozmo/jsQR\n'+read('vendor/jsQR-LICENSE.txt')+'\n*/\n'+
     '(function(){const module=undefined,exports=undefined,define=undefined;\n'+decoder+'\n})();\n'+read('qr-worker.js');
+  const deviceLib=read('vendor/device-lib.js');
+  if(createHash('sha256').update(deviceLib).digest('hex')!=='34b0f74bf84853cc958518e8d69a731983d1091ee6394c385bcdf5536817a4ec')throw Error('Unexpected AutoFill library');
+  const deviceWorker='/*\n'+read('vendor/device-LICENSE.txt')+'*/\n'+deviceLib+'\n'+read('device-worker.js');
+  const practiceWorker=read('common.js')+'\n'+read('fill-worker.js')+'\n'+read('bridge-check.js');
   const js=read('library.js')
+    .replace('/*BRIDGES*/',()=>read('library-bridges.js'))
+    .replace('/*BRIDGE_WORKER*/',()=>JSON.stringify(practiceWorker).replaceAll('<','\\u003c'))
+    .replace('/*DEVICE_WORKER*/',()=>JSON.stringify(deviceWorker).replaceAll('<','\\u003c'))
     .replace('/*DRAFTS*/',()=>read('library-drafts.js'))
     .replace('/*QR*/',()=>read('library-qr.js'))
     .replace('/*QR_WORKER*/',()=>JSON.stringify(qrWorker).replaceAll('<','\\u003c'))
@@ -36,7 +43,7 @@ export function library(){
   const csp="default-src 'none'; script-src "+integrity(js)+"; style-src "+integrity(css)+
     "; worker-src blob:; img-src data:; connect-src __SYNC_URL__; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
   const lock=read('lock.svg').trim();
-  const page=read('library.html').replace('<!--ACCESS_DIALOG-->',()=>read('access.html')).replace('<!--INBOX_DIALOG-->',()=>read('inbox.html')).replace('<!--FILL_DIALOG-->',()=>read('fill.html')).replace('<!--SYNC_DIALOG-->',()=>read('sync.html')).replace('<!--POLICY-->',()=>csp)
+  const page=read('library.html').replace('<!--BRIDGES_DIALOG-->',()=>read('bridges.html')).replace('<!--ACCESS_DIALOG-->',()=>read('access.html')).replace('<!--INBOX_DIALOG-->',()=>read('inbox.html')).replace('<!--FILL_DIALOG-->',()=>read('fill.html')).replace('<!--SYNC_DIALOG-->',()=>read('sync.html')).replace('<!--POLICY-->',()=>csp)
    .replaceAll('<!--LOCK-->',lock).replace('<!--ICON-->',()=>encodeURIComponent(lock.replace('currentColor','#175aff')))
    .replace('<!--CARDS-->',()=>read('cards.svg'))
    .replace(/<!--i:(\w+)-->/g,(_,name)=>{

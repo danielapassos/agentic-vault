@@ -26,6 +26,7 @@ const hiddenPassword='••••••••••';
 const maxIdle=5*60*1000;
 /*SYNC*/
 /*FILL*/
+/*BRIDGES*/
 /*INBOX*/
 /*ACCESS*/
 /*DRAFTS*/
@@ -35,7 +36,7 @@ function terminate(){
   for(const {reject} of pending.values())reject(Error('locked'));
   pending.clear();
 }
-function ask(op,params={}){
+function ask(op,params={},transfer=[]){
   if(!worker){
     const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
@@ -53,7 +54,8 @@ function ask(op,params={}){
   return new Promise((resolve,reject)=>{
     const request=++seq;
     pending.set(request,{resolve,reject});
-    worker.postMessage({op,seq:request,...params});
+    try{worker.postMessage({op,seq:request,...params},transfer)}
+    catch{pending.delete(request);reject(Error('worker'))}
   });
 }
 function busyState(active){
@@ -102,6 +104,8 @@ function closeDialog(el){
     case 'sync':resetSyncForm();break;
     case 'inbox':hideReviews();break;
     case 'access':clearAccess();break;
+    case 'bridges':closeBridges();break;
+    case 'deviceCopy':resetDevice();break;
     case 'fill':
       if(reviewPair||!$('detail').open)selected=null;
       clearPair();break;
@@ -183,6 +187,8 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     maskEntry();coverPassword();$('unlockPhrase').value='';
     if($('sync').open)$('syncPhrase').value=$('syncRepeat').value='';
+    if($('bridges').open)closeDialog($('bridges'));
+    if($('deviceCopy').open)closeDialog($('deviceCopy'));
     if($('inbox').open)closeDialog($('inbox'));
     if($('access').open)closeDialog($('access'));
     // A file picker or another app can briefly hide the page. Cover the
@@ -384,7 +390,8 @@ function details(id,confirm=false){
   text('detailTitle',item.label);text('detailSite',siteName(item));show('detailSite',!!item.origin);
   text('detailUser',item.username);show('userRow',!!item.username);
   show('secretRow',item.hasPassword);show('verification',item.hasCode);show('addToAccount',!item.hasCode);
-  show('confirmationHint',item.hasCode&&confirm);show('openFill',supportedEntry(item));show('entryAccess',!!entryPlatform(item));
+  show('confirmationHint',item.hasCode&&confirm);show('openFill',supportedEntry(item));show('openDevice',!device&&supportedEntry(item));
+  show('entryAccess',!!entryPlatform(item));
   if(item.hasCode)clock($('current'),item);
   $('detail').showModal();tick();
 }
@@ -470,9 +477,10 @@ function startEntry(codeOnly=false){
 function routeVault(){
   const route=location.hash;
   const card=route.startsWith('#card/');
-  if(!card&&!['#requests','#access','#hosted','#add','#code','#sync'].includes(route))return;
+  if(!card&&!['#requests','#access','#hosted','#add','#code','#sync','#bridges'].includes(route))return;
   if(document.querySelector('dialog[open]')){if(card)try{history.replaceState(null,'',location.pathname+location.search)}catch{}return}
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  if(route==='#bridges'){openBridges();return}
   if(route==='#sync'){reviewSync();return}
   returnSync=false;
   if(card){
