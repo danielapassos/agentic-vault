@@ -23,6 +23,8 @@ Each device encrypts your logins and authenticator keys locally. Only the encryp
 
 A connected agent asks in your conversation. In a supported [chat card](docs/chat-cards.md), choose the login privately in Vault, match the card and return to **Allow once** or **Decline**. You can also decide directly in **Agent requests**. No standing permission or vault sync is required.
 
+In **Agent guide → Connect a task**, choose **Ask once in chat** to prepare a request for one website. [An earlier comment without a receipt](docs/operating-guide.md#sign-in-and-comments) stays frozen. A separate sign-in can proceed only if it cannot send or repeat that comment. Warnings still require owner review. Approving sign-in grants no posting rights.
+
 A request can only offer a private takeover where the browser supports it. It cannot give the agent your passphrase, passwords or verification codes.
 
 ## Reproduce a missed instruction

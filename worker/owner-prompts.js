@@ -6,9 +6,9 @@ const promptMutation={readOnlyHint:false,destructiveHint:false,idempotentHint:fa
 const promptTools=[
  {name:'get_sync_link',description:'For an owner asking to sync trusted personal devices, ask in this same chat and show the private setup link. Never open it as an agent. The owner confirms on the device with the saved logins. No data read, permission, automatic sync or sign-in. Never ask for a passphrase.',
   inputSchema:promptSchema({}),annotations:{...promptMutation,readOnlyHint:true,idempotentHint:true}},
- {name:'request_one_time_handoff',description:'One real request in Vault Requests when the owner asked this task for sign-in help, no permission was issued and the original authorized browser shows login or two_factor. Ask here with the short reference and private link. Only the owner may link or use a card. Never for status-only tasks, holds, warnings, uncertain prompts, revoked or blocked access. No secrets. Do not retry.',
+ {name:'request_one_time_handoff',description:'Ask once in this private chat after the full preflight. One real request only for explicit owner help, no saved rule issued and a confirmed login or two_factor prompt in the original authorized browser with private takeover. No standing rule needed. Freeze earlier comments missing only receipts. Stop on replay risk, active or other unresolved submissions, uncertainty, holds, warnings, status-only tasks or denied access. Show the short reference and private link. Only the owner uses the card. No secrets, posting or retries.',
   inputSchema:promptSchema(promptFields),annotations:promptMutation},
- {name:'claim_one_time_handoff',description:'Only after reading approved_once for this same receipt. Consume the single approval immediately before offering private owner takeover in the original authorized browser and chat. Check the same task, platform and prompt. Never on warnings, holds, uncertainty or status-only tasks. No sync, credentials or hosted run. Never retry.',
+ {name:'claim_one_time_handoff',description:'Only after reading approved_once for this same receipt. Consume the single approval immediately before offering private owner takeover in the original authorized browser and chat. Check the same task, platform and prompt. Recheck every stop condition. Never on warnings, holds, active submissions, replay risk, other uncertainty or status-only tasks. A frozen past comment alone does not prevent a separate handoff. No posting, sync, credentials or hosted run. Never retry.',
   inputSchema:promptSchema({...promptFields,id:{type:'string',pattern:'^[0-9a-f]{32}$'}}),annotations:{...promptMutation,destructiveHint:true}}
 ];
 const promptWindow=15*60000;
@@ -17,8 +17,8 @@ const promptState=(r,now)=>['pending','approved_once'].includes(r.state)&&r.expi
 function promptResult(status,r){
  const next={
   pending:'Ask once in the originating conversation. Show only the short reference and inbox link. The owner chooses the account privately. Never operate the card, sign a choice or treat a chat reply as authorization. Pause here. Never ask for a passphrase or code.',
-  approved_once:'No handoff yet. Check the same prompt and session, then use claim_one_time_handoff once only if private takeover is supported. Do not retry.',
-  handoff:'Offer private owner takeover now, once, in the original session. No credential, sign-in, sync or posting authority. Stop if the prompt or session changed.',
+  approved_once:'No handoff yet. Recheck the same prompt, session and account scope. Stop on a warning, hold, possible replay or uncertainty. Use claim_one_time_handoff once only if private takeover is supported. Do not retry.',
+  handoff:'Offer private owner takeover now, once, in the original session. No credential, sign-in, sync or posting authority. Keep unconfirmed comments frozen. Stop if the prompt or session changed or an action could replay.',
   claimed:'The one-time approval has been consumed. Do not repeat it.'
  }[status]||'Leave this platform paused. Do not retry, change tasks or substitute another permission.';
  const out={status,oneTime:true,...promptFlags,next};

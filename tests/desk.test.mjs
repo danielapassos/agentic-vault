@@ -59,11 +59,18 @@ test('plugin exposes guidance, reviews and single-use hosted checks without logi
  assert.equal((await f.call('/api/start',{},null,'one','https://other.example')).status,403);
 });
 test('gate proof handles enrollment, invalid passwords, signatures, replay and rotation of session',async t=>{
+ // Enrollment can take longer than the rate window on a busy machine.
+ // Exercise the actual cutoff without resetting the database or racing the clock.
+ let now=Date.UTC(2026,0,1);
+ t.mock.method(Date,'now',()=>now);
  const f=fixture(t);const {session,pass,signed}=await f.create();
  assert.equal((await f.call('/api/unlock',signed)).status,403);
  assert.equal((await f.call('/api/start')).status,429);
- f.DB.prepare('UPDATE desk SET last_try=0').bind().run();
+ now+=1200;
+ assert.equal((await f.call('/api/start')).status,429);
+ now+=1;
  const challenge=await f.call('/api/start');
+ assert.equal(challenge.status,200);
  assert.equal(challenge.setup,false);
  assert(!JSON.stringify(challenge).includes(pass));
  await assert.rejects(proof(challenge,secret()));

@@ -57,3 +57,47 @@ test('guide choices, warning presets and the copyable task prompt need no vault,
  assert(get('requestDirective').textContent.includes('Do not open'));
  assert.deepEqual(errors,[]);
 });
+
+test('Ask once prepares one scoped chat instruction without access, storage or automatic approval',async t=>{
+ const url='https://vault.example/guide';
+ const html=await (await app.fetch(new Request(url,{headers:{'oai-authenticated-user-id':'fictional-owner'}}),{})).text();
+ const dom=new JSDOM(html,{url,runScripts:'outside-only'});
+ const w=dom.window,doc=w.document,get=id=>doc.getElementById(id),copies=[];
+ t.after(()=>w.close());
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copies.push(text)}});
+ const choose=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new w.Event('change'))};
+ runInContext(doc.querySelector('script').textContent,dom.getInternalVMContext());
+ assert.equal(get('requestPermission').value,'check');
+ assert(get('onceSiteRow').hidden);
+ choose('requestPermission','once');
+ assert(!get('onceSiteRow').hidden);
+ assert(get('copyReviewDirective').hidden&&get('openPermissions').hidden);
+ get('copyReviewDirective').click();assert.equal(copies.length,0);
+ for(const task of ['creator','trends','threads_reader']){
+   choose('requestTask',task);
+   const reader=task==='threads_reader';
+   assert.equal(get('onceSite').disabled,reader);
+   assert.equal(get('onceSite').value,reader?'threads':'');
+   for(const site of reader?['threads']:['instagram','threads','tiktok']){
+     choose('onceSite',site);
+     assert(!get('copyReviewDirective').hidden&&get('openPermissions').hidden);
+     get('copyReviewDirective').click();
+     // Let the DOM realm handle the clipboard promise returned by the test realm.
+     await new Promise(resolve=>setImmediate(resolve));
+     const msg=copies.at(-1);
+     assert(msg.startsWith('For '+get('requestTask').selectedOptions[0].textContent+' on '+get('onceSite').selectedOptions[0].textContent+' only'));
+     for(const s of ['this run','preflight','same authorized browser','request_one_time_handoff once','cannot replay',
+       'Stop on any warning','No posting','Never ask for a password or code','Wait for my decision'])assert(msg.includes(s),s);
+     assert.match(get('requestCopyStatus').textContent,/No request sent/);
+   }
+ }
+ assert.equal(copies.length,7);
+ choose('onceSite','tiktok'); // Invalid even if a disabled control is changed synthetically.
+ get('onceSite').value='instagram';
+ get('copyReviewDirective').click();assert.equal(copies.length,7);
+ choose('requestTask','signins');choose('requestPermission','once');
+ assert(get('onceSiteRow').hidden&&get('requestPermission').disabled);
+ assert.equal(get('requestPermission').value,'check');
+ assert(!get('requestDirective').textContent.includes('request_one_time_handoff'));
+ assert.equal(copies.length,7);
+});

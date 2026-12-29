@@ -78,7 +78,7 @@ function requestInstructions(r,permission){
     'If blocked, stop on that platform. Never retry without the permission field.',
     'Keep the permission reference private. Use it only in this tool. Do not echo it, use it for another task or put it in a URL.',
     'For pending, show me the short receipt reference and inbox link once. Pause that platform. Recheck the original receipt with read_signin_review immediately before offering private takeover. Only a current, unexpired handoff allows that offer in the original browser if supported. A browser’s own takeover needs separate authorization and cannot override a missing handoff or refusal.',
-    'Never open my vault, ask for credentials, approve a warning, or assume a sign-in succeeded. Leave other prompts, restrictions and uncertain results paused. All existing task limits remain in force.'].join(' ');
+    'Never open my vault, ask for credentials, approve a warning, or assume a sign-in succeeded. Pause for warnings, restrictions, active submissions, replay risk or uncertainty. Only an earlier comment missing its receipt stays frozen separately under Prevent duplicate actions. No posting or resubmission is authorized. All existing task limits remain in force.'].join(' ');
 }
 function permissionCard(r,permission){
   const scope=accountIndex.get(r.account),label=taskNames[r.task],platform=siteNames[r.platform];

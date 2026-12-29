@@ -57,12 +57,25 @@ After building the Site, run both tests/interop.py and tests/interop-standby.py 
 
 ## Agent access and sign-in requests
 
+### Sign-in and comments
+
+For a single request, use **Agent guide → Connect a task → Ask once in chat**. Choose the task and website and copy the instruction to that private conversation. This creates no rule, sends no request and grants no approval. Only the owner can decide the specific request. Keep sign-in and posting outcomes separate.
+
+| Situation | Response |
+| --- | --- |
+| A previous comment lacks a receipt, its attempt has ended and it cannot replay | Keep that comment unresolved. A separate owner-authorized login or 2FA prompt can follow the sign-in procedure. |
+| A pending submit, an automatic retry, a combined sign-in and send flow or uncertainty about replay | Stop the sign-in request. Never repeat the action to test it. |
+| Device recognition, CAPTCHA, account restriction, unsafe site or a current warning | Pause for the owner. After the specific alert is resolved, recheck the authorized native page. A generic approval cannot clear the warning. |
+| Status-only task or browser with no secure private takeover | Report the limitation without requesting access. |
+
+No sign-in decision grants permission to post, reply, like, message or resend a comment. Verify each unknown outcome independently in the original task if authorized. Preserve all hosted execution, cost, pairing and revocation checks. Vault never sees the browser's posting history. The calling task must classify the current prompt and prevent replay.
+
 ### One sign-in
 
-1. Require explicit owner permission in the original private task, an authorized browser that supports private takeover, the complete guide and a confirmed login or authenticator prompt. Never use a one-time request for a status check, to bypass an existing rule or after a hold, refusal, warning or uncertain outcome.
+1. Require explicit owner permission in the original private task, an authorized browser that supports private takeover, the complete guide and a confirmed login or authenticator prompt. Never use a one-time request for a status check, to bypass an existing rule or during a warning, hold, refusal or uncertainty about access. Keep all unresolved submissions blocked except for the narrow separation described above.
 2. Where no rule was issued, call `request_one_time_handoff` once with the exact task, platform and signal. Show only the short reference and the Requests link in this conversation. Keep the full receipt private. The request waits up to 15 minutes. Task names are self-reported.
 3. The owner compares the task, site, prompt and reference, selects the correct local account, confirms the match and chooses **Allow once**. Decline anything unfamiliar. The owner can withdraw this approval until claimed.
-4. On the original connection, use `read_signin_review` with the original receipt. For a matching `approved_once` only, recheck the prompt and call `claim_one_time_handoff` once with the exact same fields and id. Only a fresh matching `handoff` permits offering private takeover. The approval expires after 10 minutes. Never retry. The owner completes sign-in privately.
+4. On the original connection, use `read_signin_review` with the original receipt. For a matching `approved_once` only, recheck the same session, prompt, all stop conditions and replay risk, then call `claim_one_time_handoff` once with the exact same fields and id. Only a fresh matching `handoff` permits offering private takeover. The approval expires after 10 minutes. Never retry. The owner completes sign-in privately.
 5. A claim can succeed once. It cannot prove a takeover occurred, attest to the chat's identity, clear a hold, create a saved rule, enable sync or unlock any credentials. After the owner returns, check the actual browser within the task’s scope.
 
 For [chat cards](chat-cards.md), use **Choose login** in the original card. Match the request and the card code in Vault. **Use chat buttons** links one decision to that card for up to three minutes. Return to it to allow once or decline. No real request is needed to try `preview_handoff_card`.

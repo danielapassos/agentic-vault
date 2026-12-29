@@ -12,7 +12,8 @@ const block=([title,body,links])=>'<h3>'+escape(title)+'</h3><p>'+escape(body)+'
 const taskSetup=`<div class="taskSetup">
  <div class="choices">
    <label>Task<select id="requestTask"><option value="creator">Creator engagement</option><option value="trends">Cloud Trends and Culture</option><option value="threads_reader">Collect and verify Threads posts</option><option value="signins">Check creator sign-ins</option></select></label>
-   <label>Step<select id="requestPermission"><option value="check">Test plugin access</option><option value="ask">Owner only · Set up a permission</option></select></label>
+   <label>Step<select id="requestPermission"><option value="check">Test plugin access</option><option value="once">Ask once in chat</option><option value="ask">Owner only · Save a permission</option></select></label>
+   <label id="onceSiteRow" hidden>Website<select id="onceSite" disabled><option value="">Choose a website</option><option value="instagram">Instagram</option><option value="threads">Threads</option><option value="tiktok">TikTok</option></select></label>
  </div>
  <p class="small" id="taskLimit"></p>
  <code id="requestDirective"></code>

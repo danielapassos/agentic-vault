@@ -8,6 +8,8 @@ Ask a connected client to run `preview_handoff_card` with no arguments. The prev
 
 ## One request
 
+For a one-time request with no saved rule, prepare the instruction in **Agent guide → Connect a task → Ask once in chat**. Keep any prior unconfirmed comments frozen. Stop on a warning, a pending submission, possible replay or uncertainty about the current action. [Sign-in and comment rules](operating-guide.md#sign-in-and-comments) apply before requesting help and again before claiming approval.
+
 1. In an authorized, private conversation, ask a connected task for help with one sign-in. The existing checks still apply. Only a confirmed sign-in or two-factor prompt in an authorized browser with private takeover support can lead to a request.
 2. Tap **Choose login** on that request's card. Open only your expected HTTPS origin. In Vault, unlock privately and compare the task, site, prompt, time and eight-character reference. Choose the exact saved login.
 3. Compare the three groups on the live card with the match code in Vault. Do not trust a code, screenshot or pairing link pasted in chat. Choose **Use chat buttons** only if you trust that client to make this single decision.
