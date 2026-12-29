@@ -22,7 +22,7 @@ const dateLabel=time=>new Date(time).toLocaleString([],{
 const validReview=r=>!!r&&typeof r.id==='string'&&/^[a-f0-9]{32}$/.test(r.id)&&
   (r.once===undefined||r.once===true&&r.pairing===false&&
     ['pending','approved_once','claimed','declined','cancelled','expired'].includes(r.state)&&
-    (r.state!=='pending'||r.account===null))&&
+    (r.state!=='pending'||r.account===null)&&(r.cardUntil===undefined||Number.isSafeInteger(r.cardUntil)&&r.cardUntil<=r.expires))&&
   typeof r.task==='string'&&Object.hasOwn(taskNames,r.task)&&
   typeof r.platform==='string'&&Object.hasOwn(siteNames,r.platform)&&
   typeof r.signal==='string'&&Object.hasOwn(signals,r.signal)&&Object.hasOwn(stateNames,r.state)&&
@@ -62,7 +62,7 @@ async function inboxPost(data){
   }finally{clearTimeout(timer)}
 }
 function wipeReview(){
-  viewing=null;
+  clearChat();viewing=null;
   $('onceEntry').replaceChildren();show('onceSelect',false);show('onceDetail',false);
   $('reviewEntry').replaceChildren();$('reviewMatch').checked=false;
   $('reviewApp').open=false;
@@ -85,7 +85,7 @@ function updateReviewButtons(){
   $('onceEntry').disabled=inboxBusy;
   $('reviewMatch').disabled=!known||inboxBusy;
   const matched=known&&$('reviewMatch').checked&&!inboxBusy&&viewing?.state==='pending';
-  $('allowHandoff').disabled=!matched;
+  updateChat(matched);$('allowHandoff').disabled=!matched;
   $('pairFromReview').disabled=!matched||!$('reviewEntry').value||!viewing.pairing||viewing.signal!=='login';
 }
 function reviewRow(r){
@@ -100,7 +100,7 @@ function reviewRow(r){
 }
 const canPairReview=(item,r)=>r.pairing&&r.signal==='login'&&entryPlatform(item)===r.platform&&
   reviewAccounts.get(r.account)?.entry===item;
-function showReview(r){
+function showReview(r,launch=null){
   wipeReview();viewing=r;
   const pending=r.state==='pending',handoff=r.state==='handoff'||r.state==='approved_once';
   const once=!!(r.once&&pending);
@@ -131,6 +131,7 @@ function showReview(r){
     if(hasChoices){text('requestAccount','Choose below');message('pairAdvice')}
     else if(!revision)message('pairAdvice','Open this request on the device with your saved login. Sync is optional.');
   }
+  presentChat(r,launch);
   const pair=!!(!r.once&&pending&&known&&canPairReview(account.entry,r));
   show('reviewApp',pair);show('reviewSelect',pair);show('pairFromReview',pair);
   if(pair){
@@ -140,7 +141,7 @@ function showReview(r){
   updateReviewButtons();
   $(once&&!$('onceSelect').hidden?'onceEntry':pending&&known?'reviewMatch':'backInbox').focus();
 }
-async function loadReviews(notice=''){
+async function loadReviews(notice='',launch=null){
   if(inboxBusy||!$('inbox').open)return;
   hideReviews();
   const generation=reviewEpoch;
@@ -150,18 +151,21 @@ async function loadReviews(notice=''){
   try{
     const [{items},accounts]=await Promise.all([reviewCall('list'),localAccounts()]);
     if(generation!==reviewEpoch)return;
+    const current=launch?await findChat(items,launch):null;
+    if(generation!==reviewEpoch)return;
     reviewAccounts=accounts;
     const pending=items.filter(r=>r.state==='pending');
     for(const r of items)$(r.state==='pending'?'pendingRows':'recentRows').append(reviewRow(r));
     show('recentPanel',items.length>pending.length);show('reviewBlank',!pending.length);
     message('inboxCount',pending.length?String(pending.length):'');
-    message('inboxStatus',notice);
+    message('inboxStatus',launch&&!current?'No matching live card. Review the original request here.':notice);
+    if(current)showReview(current,launch);
   }catch(err){
     if(generation!==reviewEpoch)return;
     message('inboxCount');message('inboxStatus',notice);message('inboxError',err.message==='siteDenied'?siteDenied:'Couldn’t check requests. Refresh when connected.');
   }finally{if(generation===reviewEpoch){inboxBusy=false;updateReviewButtons()}}
 }
-async function openInbox(fromLink=false){
+async function openInbox(fromLink=false,launch=null){
   if(fromLink===true){
     // An old inbox bookmark is also a useful way back to the library.
     // Never interrupt typing to open an empty or delayed review dialog.
@@ -181,7 +185,7 @@ async function openInbox(fromLink=false){
   if(busy||$('inbox').open||$('requestList').disabled)return;
   if($('settings').open)closeDialog($('settings'));
   if(document.querySelector('dialog[open]'))return;
-  $('inbox').showModal();loadReviews();
+  $('inbox').showModal();loadReviews('',launch);
 }
 async function decideReview(op){
   const r=viewing,generation=reviewEpoch;
@@ -208,18 +212,18 @@ on('requestList',openInbox);on('manageInbox',openInbox);on('inboxAccess',()=>ope
 on('refreshInbox',()=>loadReviews());on('backInbox',()=>loadReviews());
 on('allowHandoff',()=>decideReview('handoff'));on('declineReview',()=>decideReview('declined'));
 on('cancelHandoff',()=>decideReview('cancelled'));
-$('reviewMatch').addEventListener('change',updateReviewButtons);
+$('reviewMatch').addEventListener('change',()=>{$('cardMatch').checked=false;updateReviewButtons()});
 $('reviewEntry').addEventListener('change',updateReviewButtons);
 $('onceEntry').addEventListener('change',()=>{
   if(!viewing?.once||inboxBusy)return;
-  $('reviewMatch').checked=false;
+  $('reviewMatch').checked=$('cardMatch').checked=false;
   const choice=selectedReviewAccount(viewing);
   text('requestAccount',choice?accountLabel(choice):'Choose below');
   updateReviewButtons();
 });
 on('reviewUnlock',()=>{
   if(inboxBusy||unlocked||!revision)return;
-  closeDialog($('inbox'));returnAccess=false;pendingAdd='';returnInbox=true;$(device?'unlock':'unlockPhrase').focus();
+  const target=chatLink;closeDialog($('inbox'));returnAccess=false;pendingAdd='';returnInbox=target||true;$(device?'unlock':'unlockPhrase').focus();
 });
 on('pairFromReview',()=>{
   const r=viewing;

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Creator Vault</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#121417;--sub:#61666f;--soft:#f3f5f8;--ink:#111316;--fill:white;--link:#175aff;--line:#e8e9ed}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:transparent}
+main{max-width:490px;margin:auto;padding:calc(18px + var(--top,0px)) calc(19px + var(--right,0px)) calc(21px + var(--bottom,0px)) calc(19px + var(--left,0px))}header,.actions,.line{display:flex;align-items:center;gap:9px}
+header{font-weight:560;font-size:14px;letter-spacing:-.025em}
+header span{margin-left:auto;font:500 12px/1.4 ui-monospace,monospace;color:var(--sub);letter-spacing:.045em}
+svg{width:17px;height:19px}
+h1{font-weight:590;font-size:clamp(20px,5.8vw,24px);letter-spacing:-.045em;margin:18px 0 3px;line-height:1.22}
+p{margin:5px 0 0;color:var(--sub);text-wrap:pretty}#task{font-size:14px}
+#note{margin:14px 0 0;font-size:14px}#code{font:600 17px/1.3 ui-monospace,monospace;letter-spacing:.03em}
+.line{margin:15px 0 4px;justify-content:space-between;flex-wrap:wrap;border-block:1px solid var(--line);padding:11px 0;font-size:14px}
+.actions{margin-top:17px;flex-wrap:wrap}button,a{min-height:43px;display:flex;align-items:center;justify-content:center;border:0;font:inherit;font-size:14px;font-weight:540;border-radius:25px;cursor:pointer;text-decoration:none}
+button{flex:1 1 130px;padding:8px 16px;color:var(--ink);background:var(--soft)}
+#primary{background:var(--ink);color:var(--fill)}
+button:hover,a:hover{opacity:.83}button:disabled{opacity:.5;cursor:default}a{color:var(--link);margin-top:6px;min-height:35px}
+:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color:#f6f6f6;--sub:#b3b5bd;--soft:#282a2e;--ink:#fafafa;--fill:#121212;--link:#90b3ff;--line:#35363c}}
+:root[data-theme=dark]{color:#f6f6f8;--sub:#b3b5bd;--soft:#282a2e;--ink:#fafafa;--fill:#121212;--link:#90b3ff;--line:#35353a}
+@media(max-width:300px){main{padding-inline:12px}h1{font-size:19px}.actions{flex-direction:column}button{flex:auto;width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><svg viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="2.6" y="8" width="12.8" height="10.3" rx="2.2"/><path d="M5.1 8V5.5a3.9 3.9 0 0 1 7.8 0V8M9 12v2.5" stroke-linecap="round"/></svg>Creator Vault<span id="ref"></span></header>
+<h1 id="title">Review in Vault</h1>
+<p id="task"></p>
+<div class="line" id="match" hidden>Match in Vault <span id="code"></span></div>
+<p id="note" role="status" aria-live="polite">If the card doesn’t load, use the private link from this conversation.</p>
+<div class="actions" id="actions" hidden><button id="primary" type="button"></button><button id="secondary" type="button" hidden>Decline</button></div>
+<a id="open" hidden target="_blank" rel="noreferrer noopener">Review in Vault</a>
+</main><script>/*APP*/</script></body>
+</html>

@@ -10,7 +10,7 @@
     <div class="accessLinks"><button type="button" id="refreshInbox" class="text">Refresh requests</button><button type="button" id="inboxAccess" class="text">Agent access</button></div>
     <details id="recentPanel" hidden><summary>Recent decisions</summary><div id="recentRows" class="rows"></div></details>
     <details><summary>How agents ask for help</summary>
-      <p class="small">A connected task can ask in your chat for a one-time handoff. Match its reference here. For repeated requests, use Agent access.</p>
+      <p class="small">A connected task can ask in your chat for a one-time handoff. Match its reference here. If a card opens this request, check its code and choose Use chat buttons to decide in chat. You can always decide here instead. For repeated requests, use Agent access.</p>
       <a href="/guide#requests">Read the setup guide</a>
     </details>
   </section>
@@ -29,6 +29,15 @@
       <label id="onceSelect" class="timeChoice" hidden>Choose a saved login<select id="onceEntry"></select><!--i:down--></label>
       <button class="text" id="reviewUnlock" type="button" hidden>Unlock vault</button>
       <label class="check"><input type="checkbox" id="reviewMatch">I recognize this login, task and reference</label>
+      <section id="cardReview" hidden>
+        <p class="small">Match this code on the card you opened. Never use a code from a message.</p>
+        <strong id="chatCode"></strong>
+        <label class="check"><input type="checkbox" id="cardMatch" disabled>I trust this chat and the card matches</label>
+        <button class="primary wide" id="linkChat" type="button" disabled>Use chat buttons</button>
+        <p class="small">For up to 3 minutes, that card can allow or decline this request for the selected login. Link only your own trusted client.</p>
+        <span class="caption">Or decide here</span>
+      </section>
+      <p id="chatStatus" class="small" role="status" hidden></p>
       <button class="primary wide" id="allowHandoff" type="button" disabled>Allow private handoff</button>
       <p class="small" id="handoffDetail">Return to the original task to sign in privately. This allows it to ask for takeover for up to 10 minutes. No password or code is shared.</p>
       <p class="small" id="onceDetail" hidden>One takeover in the original chat within 10 minutes. You sign in privately. The task receives no password or code.</p>

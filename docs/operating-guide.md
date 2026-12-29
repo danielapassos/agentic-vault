@@ -65,6 +65,8 @@ After building the Site, run both tests/interop.py and tests/interop-standby.py 
 4. On the original connection, use `read_signin_review` with the original receipt. For a matching `approved_once` only, recheck the prompt and call `claim_one_time_handoff` once with the exact same fields and id. Only a fresh matching `handoff` permits offering private takeover. The approval expires after 10 minutes. Never retry. The owner completes sign-in privately.
 5. A claim can succeed once. It cannot prove a takeover occurred, attest to the chat's identity, clear a hold, create a saved rule, enable sync or unlock any credentials. After the owner returns, check the actual browser within the task’s scope.
 
+For [chat cards](chat-cards.md), use **Choose login** in the original card. Match the request and the card code in Vault. **Use chat buttons** links one decision to that card for up to three minutes. Return to it to allow once or decline. No real request is needed to try `preview_handoff_card`.
+
 The private review store keeps the task and prompt categories, owner digest, opaque ID, timestamps, decision and an account digest on approval. Requests appear for up to 48 hours and old rows are pruned on later requests. Approving a one-time handoff cannot prepare an export or trigger a companion.
 
 ### Saved permissions

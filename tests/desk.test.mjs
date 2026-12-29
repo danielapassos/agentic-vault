@@ -48,8 +48,8 @@ test('plugin exposes guidance, reviews and single-use hosted checks without logi
  const f=fixture(t);
  assert.deepEqual((await f.raw('server/discover')).result.supportedVersions,['2026-07-28']);
  const list=(await f.raw('tools/list')).result.tools;
- assert.deepEqual(list.map(x=>x.name),['get_agent_guide','review_access_warning','request_studio_check','read_studio_result','request_signin_review','read_signin_review','prepare_host_pairing','stop_hosted_check','start_hosted_check','read_hosted_check','get_agent_guide_section','get_sync_link','request_one_time_handoff','claim_one_time_handoff']);
- assert.deepEqual(list.map(x=>Object.keys(x.inputSchema.properties)),[[],['platform','signal'],['task'],['id'],['task','platform','signal','permission'],['id'],['task','platform','preparation'],['task','platform','run','trigger'],['task','platform','run','trigger'],['task','platform','run','trigger'],['section'],[],['task','platform','signal'],['task','platform','signal','id']]);
+ assert.deepEqual(list.map(x=>x.name),['get_agent_guide','review_access_warning','request_studio_check','read_studio_result','request_signin_review','read_signin_review','prepare_host_pairing','stop_hosted_check','start_hosted_check','read_hosted_check','get_agent_guide_section','get_sync_link','request_one_time_handoff','claim_one_time_handoff','preview_handoff_card','read_handoff_card','submit_handoff_choice']);
+ assert.deepEqual(list.map(x=>Object.keys(x.inputSchema.properties)),[[],['platform','signal'],['task'],['id'],['task','platform','signal','permission'],['id'],['task','platform','preparation'],['task','platform','run','trigger'],['task','platform','run','trigger'],['task','platform','run','trigger'],['section'],[],['task','platform','signal'],['task','platform','signal','id'],[],['id','key'],['id','key','choice','signature']]);
  assert.equal(list.find(x=>x.name==='start_hosted_check').annotations.openWorldHint,true);
  assert.equal(list.find(x=>x.name==='read_hosted_check').annotations.readOnlyHint,true);
  assert.equal((await f.tool('admin',{})).code,-32602);

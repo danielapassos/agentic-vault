@@ -7,7 +7,7 @@
       <button type="button" id="showEvents" aria-pressed="false">Activity</button>
     </div>
     <section id="rulePanel">
-      <p class="small">Choose which tasks can ask for help. You approve each request. Agents never see your password or verification codes.</p>
+      <p class="small">Save a rule for repeated requests. For one sign-in, ask in a connected chat. You decide each time.</p>
       <div id="ruleList"></div>
       <p id="noRules" hidden>No active permissions</p>
       <p id="accessAdvice" class="small" hidden></p>
@@ -48,7 +48,7 @@
       <div id="eventList"></div>
       <p id="noEvents" hidden>No recent activity</p>
     </section>
-    <div class="accessLinks"><button id="reloadAccess" type="button" class="text">Refresh</button><a href="/guide#requests">Agent guide</a></div>
+    <div class="accessLinks"><button id="accessRequests" type="button" class="text">Requests</button><button id="reloadAccess" type="button" class="text">Refresh</button><a href="/guide#requests">Agent guide</a></div>
   </section>
   <form id="accessForm" autocomplete="off" hidden>
     <fieldset id="ruleFields" aria-label="Permission details">

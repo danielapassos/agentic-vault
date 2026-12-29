@@ -26,7 +26,7 @@ export function library(){
     .replace('/*DRAFTS*/',()=>read('library-drafts.js'))
     .replace('/*QR*/',()=>read('library-qr.js'))
     .replace('/*QR_WORKER*/',()=>JSON.stringify(qrWorker).replaceAll('<','\\u003c'))
-    .replace('/*INBOX*/',()=>read('library-inbox.js'))
+    .replace('/*INBOX*/',()=>read('card-protocol.js').replace(/^export /gm,'')+'\n'+read('library-inbox.js')+'\n'+read('library-chat.js'))
     .replace('/*ACCESS*/',()=>read('permission-ids.js')+'\n'+read('library-access.js')+'\n'+read('library-standby.js')+'\n'+read('host-proof.js')+'\n'+read('library-delivery.js'))
     .replace('/*FILL*/',()=>read('library-fill.js'))
     .replace('/*SYNC*/',()=>read('library-sync.js'))

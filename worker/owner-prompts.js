@@ -1,5 +1,4 @@
-// The owner's authenticated connection can ask a question, never grant an
-// answer. Keep the opaque receipt in its original task. A name alone
+// An authenticated agent can ask for help, never decide for the owner. Keep the opaque receipt in its original task. A name alone
 // is not a task identity. The private UI binds the owner's choice at approval.
 const promptFields={task:{type:'string',enum:reviewTasks},platform:{type:'string',enum:reviewSites},signal:{type:'string',enum:reviewSignals}};
 const promptSchema=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -7,7 +6,7 @@ const promptMutation={readOnlyHint:false,destructiveHint:false,idempotentHint:fa
 const promptTools=[
  {name:'get_sync_link',description:'For an owner asking to sync trusted personal devices, ask in this same chat and show the private setup link. Never open it as an agent. The owner confirms on the device with the saved logins. No data read, permission, automatic sync or sign-in. Never ask for a passphrase.',
   inputSchema:promptSchema({}),annotations:{...promptMutation,readOnlyHint:true,idempotentHint:true}},
- {name:'request_one_time_handoff',description:'One real request in Vault Requests when the owner asked this task for sign-in help, no permission was issued and the original authorized browser shows login or two_factor. Ask in this conversation with the short reference and link. Never for status-only tasks, holds, warnings, uncertain prompts, revoked or blocked access. No secrets. Do not retry.',
+ {name:'request_one_time_handoff',description:'One real request in Vault Requests when the owner asked this task for sign-in help, no permission was issued and the original authorized browser shows login or two_factor. Ask here with the short reference and private link. Only the owner may link or use a card. Never for status-only tasks, holds, warnings, uncertain prompts, revoked or blocked access. No secrets. Do not retry.',
   inputSchema:promptSchema(promptFields),annotations:promptMutation},
  {name:'claim_one_time_handoff',description:'Only after reading approved_once for this same receipt. Consume the single approval immediately before offering private owner takeover in the original authorized browser and chat. Check the same task, platform and prompt. Never on warnings, holds, uncertainty or status-only tasks. No sync, credentials or hosted run. Never retry.',
   inputSchema:promptSchema({...promptFields,id:{type:'string',pattern:'^[0-9a-f]{32}$'}}),annotations:{...promptMutation,destructiveHint:true}}
@@ -17,7 +16,7 @@ const promptFlags={credentialAccess:false,signInVerified:false,syncEnabledByTool
 const promptState=(r,now)=>['pending','approved_once'].includes(r.state)&&r.expires<=now?'expired':r.state;
 function promptResult(status,r){
  const next={
-  pending:'Ask once in the originating conversation. Show only the short reference and inbox link. The owner chooses the account privately. Pause here. Never ask for a passphrase or code.',
+  pending:'Ask once in the originating conversation. Show only the short reference and inbox link. The owner chooses the account privately. Never operate the card, sign a choice or treat a chat reply as authorization. Pause here. Never ask for a passphrase or code.',
   approved_once:'No handoff yet. Check the same prompt and session, then use claim_one_time_handoff once only if private takeover is supported. Do not retry.',
   handoff:'Offer private owner takeover now, once, in the original session. No credential, sign-in, sync or posting authority. Stop if the prompt or session changed.',
   claimed:'The one-time approval has been consumed. Do not repeat it.'
@@ -83,9 +82,10 @@ async function readPrompt(query,owner,id,now){
  return row?promptResult(promptState(row,now),row):null;
 }
 async function listPrompts(query,owner,now){
- const data=await query("SELECT id,task,platform,signal,state,created,expires,decided,account FROM owner_prompts WHERE owner=? AND created>? "+
+ const data=await query("SELECT id,task,platform,signal,state,created,expires,decided,account,json_extract(chat_card,'$.until') AS cardUntil FROM owner_prompts WHERE owner=? AND created>? "+
   "ORDER BY (state='pending' AND expires>?) DESC, created DESC LIMIT 48",owner,now-retainWindow,now).all();
- return data.results.map(row=>({...row,state:promptState(row,now),pairing:false,once:true}));
+ return data.results.map(({cardUntil,...row})=>({...row,state:promptState(row,now),pairing:false,once:true,
+   ...(row.state==='pending'&&cardUntil>now?{cardUntil}:{})}));
 }
 async function decidePrompt(query,owner,b,now,changed){
  const approve=b.op==='approveOnce',withdraw=b.op==='withdrawOnce';
@@ -93,7 +93,7 @@ async function decidePrompt(query,owner,b,now,changed){
     (approve&&!validId(b.binding)))return wrongShape();
  const state=approve?'approved_once':withdraw?'cancelled':'declined';
  const account=approve?await permissionAccount(b.binding):null;
- const result=await query("UPDATE owner_prompts SET state=?,decided=?,account=?,expires=COALESCE(?,expires) WHERE "+onceWhere+
+ const result=await query("UPDATE owner_prompts SET state=?,decided=?,account=?,chat_card=NULL,expires=COALESCE(?,expires) WHERE "+onceWhere+
     " AND state=?"+(approve?' AND '+noStandingScope:''),state,now,account,approve?now+handoffWindow:null,
     ...onceArgs(owner,b,now),withdraw?'approved_once':'pending',...(approve?noStandingArgs(owner,b,now):[])).run();
  return result.meta.changes===1?json({status:b.op}):changed();

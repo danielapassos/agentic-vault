@@ -1,7 +1,8 @@
 // Request coordination only. Labels are self-reported. Saved rules require
 // a private reference. One-time requests require a separate owner decision.
 // Both paths require the site's authenticated user connection.
-// No MCP tool can grant access, expose a login, or mark a session signed in.
+// A card can relay a choice only after a separate, exact owner authorization.
+// No tool can bind a login, issue a standing permission or mark a session signed in.
 const ownerHome='https://vault.example.invalid/';
 const reviewTasks=['creator','trends','threads_reader'];
 const reviewSites=['instagram','threads','tiktok'];
@@ -143,6 +144,7 @@ async function handleInbox(request,url,db){
  try{const raw=await request.text();if(raw.length>18000)return wrongShape();b=JSON.parse(raw);if(raw.length>512&&b?.op!=='standbyArm')return wrongShape()}catch{return wrongShape()}
  const owner=await reviewOwner(uid),query=(sql,...args)=>db.prepare(sql).bind(...args),now=Date.now();
  const changed=()=>json({error:'changed'},409);
+ if(b?.op==='linkCard')return linkCard(query,uid,owner,b,changed);
  if(['approveOnce','declineOnce','withdrawOnce'].includes(b?.op))return decidePrompt(query,owner,b,now,changed);
  if(['shareHost','endHostShare'].includes(b?.op))return hostRightOwner(query,owner,b,now,changed);
  if(b?.op==='linkedStatus'&&exact(b,['op']))return json({devices:await linkedDashboard(query,owner,now)});
@@ -164,7 +166,7 @@ async function handleInbox(request,url,db){
       "AND NOT EXISTS(SELECT 1 FROM agent_permissions WHERE owner=? AND account=? AND task=? AND revoked IS NULL) "+
       "AND (SELECT COUNT(*) FROM agent_permissions WHERE owner=? AND revoked IS NULL AND expires>?)<48",
       id,owner,account,handle,b.task,b.platform,+b.login,+b.code,+b.pairing,now,expire,b.replace,owner,b.replace,id,owner,account,b.task,owner,now),
-     query("UPDATE owner_prompts SET state='cancelled',decided=? WHERE owner=? AND task=? AND platform=? "+
+     query("UPDATE owner_prompts SET state='cancelled',decided=?,chat_card=NULL WHERE owner=? AND task=? AND platform=? "+
        "AND state IN ('pending','approved_once') AND expires>? AND EXISTS(SELECT 1 FROM agent_permissions WHERE owner=? AND id=?)",
        now,owner,b.task,b.platform,now,owner,id)
    ]);
@@ -177,7 +179,7 @@ async function handleInbox(request,url,db){
  if(b?.op==='revokeAll'&&exact(b,['op'])){
    const [row]=await db.batch([
      query('UPDATE agent_permissions SET revoked=? WHERE owner=? AND revoked IS NULL AND expires>?',now,owner,now),
-     query("UPDATE owner_prompts SET state='cancelled',decided=? WHERE owner=? AND state IN ('pending','approved_once') AND expires>?",now,owner,now),
+     query("UPDATE owner_prompts SET state='cancelled',decided=?,chat_card=NULL WHERE owner=? AND state IN ('pending','approved_once') AND expires>?",now,owner,now),
      query('UPDATE linked_hosts SET '+dropLinkRights+' WHERE owner=?',owner)
    ]);
    return json({revoked:true,count:row.meta.changes});

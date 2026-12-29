@@ -286,4 +286,5 @@ on('accessUnlock',()=>{
   returnAccess=$('hostedPanel').hidden?true:'hosted';closeDialog($('access'));
   text('reason','Unlock to manage agent permissions.');$(device?'unlock':'unlockPhrase').focus();
 });
+on('accessRequests',()=>{if(!accessBusy&&!busy){closeDialog($('access'));openInbox()}});
 on('accessAdd',()=>{closeDialog($('access'));startEntry(false)});

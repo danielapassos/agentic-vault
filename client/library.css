@@ -325,7 +325,7 @@ body.shielded dialog::backdrop{background:var(--paper)}
 .permissionActions button,.accessLinks a,.accessLinks button{font-size:.91rem}
 .permissionActions .line{width:1.02rem}
 .permissionActions .danger{margin-left:auto}
-#access .accessLinks{justify-content:center;margin-top:.5rem;gap:0 1.6rem}
+#access .accessLinks{justify-content:center;margin-top:.5rem;gap:0 1rem;flex-wrap:wrap}
 #detail .accessLinks{margin:-.36rem 0 .3rem;gap:0 1.2rem}
 #detail #openFill{margin-top:0}
 #ruleFields{border:0;margin:0;padding:0;min-width:0}
@@ -388,3 +388,6 @@ body.shielded dialog::backdrop{background:var(--paper)}
 #access .hostSection label.timeChoice{display:block;margin:.75rem 0 .2rem}
 #access .hostSection select{appearance:auto;max-width:100%;padding-right:.65rem}
 #access .hostSection button{overflow-wrap:anywhere}
+#cardReview{padding:8px 0 0;border-top:1px solid var(--line);margin:14px 0 4px}
+#cardReview .caption{display:block;text-align:center;margin:17px 0 6px}
+#chatCode{display:block;font:550 1.05rem/1.6 ui-monospace,monospace;letter-spacing:.04em;text-align:center;margin:12px 0}
