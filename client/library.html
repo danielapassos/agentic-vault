@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="<!--POLICY-->">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="partition" content="__VAULT_PARTITION__">
+<title>Passwords · Creator Vault</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<!--ICON-->">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><!--LOCK-->Creator Vault</div>
+  <nav aria-label="Vault">
+    <button id="accessList" type="button" class="quiet" aria-haspopup="dialog" title="Agent access" aria-label="Agent access" disabled><!--i:spark--><span>Agent access</span><span class="shortAccess">Access</span></button>
+    <button id="requestList" title="Agent requests" type="button" class="quiet" aria-label="Agent requests" aria-haspopup="dialog" disabled><!--i:inbox--><span>Agent requests</span><span id="inboxCount" class="inboxCount" hidden></span></button>
+    <button id="lock" class="quiet" title="Lock now" hidden><!--i:lock-->Lock</button>
+    <button id="preferences" class="icon" aria-label="Settings" title="Settings" aria-haspopup="dialog" disabled><!--i:settings--></button>
+  </nav>
+</header>
+<noscript>Enable JavaScript to open your passwords.</noscript>
+<main>
+  <section id="library" aria-labelledby="title" hidden>
+    <div class="titlebar">
+      <h1 id="title" tabindex="-1">Passwords</h1>
+      <button class="primary" id="add" aria-haspopup="dialog" hidden><!--i:plus--><span id="addText">Add password</span></button>
+    </div>
+    <div class="tools">
+      <div class="switch" role="group" aria-label="Show">
+        <button id="all" aria-pressed="true"><!--i:key-->All<span id="count" hidden></span></button>
+        <button id="codes" aria-pressed="false"><!--i:timer-->Codes<span id="codeCount" hidden></span></button>
+      </div>
+      <label id="find" hidden><!--i:search--><input type="search" id="query" aria-label="Search passwords and codes" placeholder="Search" maxlength="180" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+    </div>
+    <section id="drafts" aria-label="Unfinished edits" hidden></section>
+    <section class="empty" id="empty">
+      <div class="art" id="art"><!--CARDS--></div>
+      <h2 id="emptyTitle">No passwords yet</h2>
+      <p id="emptyText">Keep a password and its verification code together.</p>
+      <button class="primary" id="start" aria-haspopup="dialog"><!--i:plus--><span id="startText">Add password</span></button>
+      <button id="join" class="text" hidden>Open synced vault</button>
+      <button id="restore" class="text">Restore encrypted backup</button>
+    </section>
+    <div id="listing" hidden>
+      <p class="hint" id="listGuide" hidden>Select a code to copy it. Codes refresh every 30 seconds.</p>
+      <ul id="accounts" aria-label="Saved logins"></ul>
+      <p class="local"><button id="syncQuick" class="text" type="button"><!--i:device--><span id="syncBadge">Set up sync</span></button> <span aria-hidden="true">·</span> <button class="text" id="backUp">Back up</button></p>
+    </div>
+  </section>
+  <section class="entry" id="locked" hidden aria-labelledby="lockTitle">
+    <div class="lockmark"><!--LOCK--></div>
+    <h1 id="lockTitle">Vault locked</h1>
+    <p id="reason"></p>
+    <form id="unlockForm" autocomplete="off">
+      <label id="phraseRow" hidden>Vault passphrase<input type="password" id="unlockPhrase" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="error" id="unlockError" role="alert" hidden></p>
+      <button class="primary wide" id="unlock">Unlock</button>
+    </form>
+    <details id="recovery"><summary>Can’t unlock?</summary><p class="small">Open this Site in an empty, trusted browser profile and choose Restore encrypted backup. You’ll need your .cvault file and its passphrase. Keep this browser’s data intact.</p></details>
+  </section>
+  <section class="entry" id="blocked" hidden>
+    <div class="lockmark"><!--LOCK--></div><h1>Vault unavailable</h1>
+    <p id="failure"></p><button class="primary" id="retry">Try again</button>
+  </section>
+  <p id="loading" role="status">Opening vault…</p>
+</main>
+
+<dialog id="editor" aria-labelledby="editTitle" closedby="closerequest">
+  <div class="bar"><h2 id="editTitle">Add password</h2><button type="button" data-close aria-label="Cancel"><!--i:close--></button></div>
+  <form id="editForm" autocomplete="off" novalidate>
+    <fieldset id="editFields">
+    <label id="accountRow" hidden>Account<select id="accountSelect"></select><!--i:down--></label>
+    <div id="accountFields">
+      <label>Account name<input id="label" type="text" placeholder="Instagram" autocomplete="off" spellcheck="false" maxlength="90"></label>
+      <label>Website <span class="optional">Optional</span><input id="website" type="text" inputmode="url" placeholder="www.instagram.com" autocomplete="off" list="commonSites" autocapitalize="off" spellcheck="false" maxlength="500"></label>
+      <datalist id="commonSites"><option value="www.instagram.com"></option><option value="www.threads.com"></option><option value="www.tiktok.com"></option></datalist>
+      <label>Username or email <span class="optional">Optional</span><input id="username" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="180"></label>
+      <div id="passwordFields">
+        <div class="labelbar"><label for="password">Password</label><button type="button" class="text" id="generate"><!--i:spark-->Generate</button></div>
+        <div class="field"><input type="password" id="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"><button type="button" class="icon" aria-label="Show password" aria-pressed="false" id="showEntry"><!--i:eye--></button></div>
+        <label class="check" id="dropPasswordRow" hidden><input type="checkbox" id="dropPassword">Remove saved password</label>
+      </div>
+    </div>
+    <button class="text" type="button" id="setup" aria-expanded="false" aria-controls="seedRow"><!--i:timer-->Add verification code <span class="optional">(optional)</span></button>
+    <div id="seedRow" hidden>
+      <div class="labelbar">
+        <label id="seedLabel" for="seed">Setup key</label>
+        <button type="button" class="text" id="scan" hidden><!--i:qr-->Choose QR image</button>
+      </div>
+      <input id="seed" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="2048" aria-describedby="seedHelp">
+      <p id="qrStatus" class="small" role="status" hidden></p>
+      <p id="seedHelp" class="small">Use the account’s authenticator setup key<span id="pasteHelp"> or paste its QR image</span>. Recovery codes and six-digit codes won’t work.</p>
+      <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp" hidden>
+      <label class="check" id="dropCodeRow" hidden><input type="checkbox" id="dropCode">Remove verification code</label>
+    </div>
+    </fieldset>
+    <p class="small" id="draftStatus" hidden></p>
+    <p class="small" id="editHint" hidden>Editing a saved login won’t change the password or two-factor settings on the website.</p>
+    <p class="error" role="alert" id="editError" hidden></p>
+    <div class="buttons" id="editButtons"><button class="secondary" type="button" data-close>Cancel</button><button class="primary" id="save" type="submit">Save</button></div>
+    <section id="closeChoices" aria-labelledby="unsavedTitle" hidden>
+      <h3 id="unsavedTitle">Keep your changes?</h3>
+      <p class="small">A draft stays encrypted in this browser for up to an hour. Only saved logins can sync.</p>
+      <div class="buttons">
+        <button type="button" id="keepEditing" class="secondary">Keep editing</button>
+        <button type="button" id="finishLater" class="primary">Finish later</button>
+      </div>
+      <button type="button" id="discardChanges" class="danger wide">Discard changes</button>
+      <p id="closeError" class="error" role="alert" hidden></p>
+    </section>
+  </form>
+</dialog>
+
+<dialog id="protection" aria-labelledby="protectTitle">
+  <div class="bar"><h2 id="protectTitle">Unlock this vault</h2><button type="button" data-close aria-label="Go back"><!--i:close--></button></div>
+  <p id="setupCaption" class="small" hidden><!--i:lock-->One-time setup</p>
+  <p id="protectBody"></p>
+  <form id="protectForm" autocomplete="off" novalidate>
+    <div id="restoreRow" hidden>
+      <label>Encrypted backup<input type="file" id="file" accept=".cvault,application/octet-stream"></label>
+    </div>
+    <div id="newPhrase">
+      <label><span id="phraseText">Vault passphrase</span><input type="password" id="first" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label id="confirmRow">Confirm passphrase<input type="password" id="second" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="small" id="phraseNote">Use at least 15 characters. Keep a copy somewhere safe. There’s no reset.</p>
+    </div>
+    <p class="error" id="protectError" role="alert" hidden></p>
+    <button id="finish" type="submit" class="primary wide">Save</button>
+  </form>
+</dialog>
+
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="bar"><div class="mark" id="detailMark"></div><button type="button" data-close aria-label="Close details"><!--i:close--></button></div>
+  <h2 id="detailTitle"></h2><p id="detailSite" dir="auto"></p>
+  <div class="rows">
+    <div class="row" id="userRow">
+      <div><span class="caption">Username or email</span><bdi id="detailUser"></bdi></div>
+      <button id="copyUser" class="icon" aria-label="Copy username" title="Copy username"><!--i:copy--></button>
+    </div>
+    <div class="row" id="secretRow">
+      <div><span class="caption">Password</span><bdi id="detailPassword" class="mono" dir="ltr"></bdi></div>
+      <button id="reveal" class="icon" aria-pressed="false" aria-label="Show password" title="Show password"><!--i:eye--></button>
+      <button id="copyPassword" class="icon" aria-label="Copy password" title="Copy password"><!--i:copy--></button>
+    </div>
+    <div class="row" id="verification" hidden>
+      <div><span class="caption">Verification code</span><div id="current"></div></div>
+      <button id="copyCode" class="icon" aria-label="Copy verification code" title="Copy verification code"><!--i:copy--></button>
+    </div>
+    <button class="text" id="addToAccount"><!--i:timer-->Set up verification code</button>
+  </div>
+  <p class="small" id="confirmationHint" hidden>Enter this code on the account’s setup screen to finish linking it.</p>
+  <div class="accessLinks">
+    <button id="entryAccess" class="text" hidden><!--i:spark-->Agent access</button>
+    <button id="openFill" class="text" hidden><!--i:key-->Agent autofill</button>
+  </div>
+  <div class="buttons"><button id="remove" class="danger">Delete</button><button id="edit" class="secondary">Edit</button></div>
+</dialog>
+
+<dialog id="deletion" aria-labelledby="deleteTitle">
+  <h2 id="deleteTitle">Delete this login?</h2>
+  <p>This removes the saved login and any verification code from this browser. Keep another way to sign in. Revoke any agent permissions in Agent access.</p>
+  <div class="buttons"><button class="secondary" data-close autofocus>Cancel</button><button class="destructive" id="confirmDelete">Delete login</button></div>
+</dialog>
+
+<!--SYNC_DIALOG-->
+<!--FILL_DIALOG-->
+<!--INBOX_DIALOG-->
+<!--ACCESS_DIALOG-->
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="bar"><h2 id="settingsTitle">Settings</h2><button type="button" data-close aria-label="Close settings"><!--i:close--></button></div>
+  <div class="rows">
+    <button class="row manage" id="manageAccess" type="button"><span><span class="caption">Agent access</span>Permissions and activity</span><span class="text">Manage</span></button>
+    <button class="row manage" id="manageSync" type="button"><span><span class="caption">Encrypted sync</span><span id="syncSetting">This browser only</span></span><span class="text" id="syncAction">Set up</span></button>
+    <div class="row"><div><span class="caption">Unlock</span><span id="unlockMethod"></span></div><!--i:lock--></div>
+    <div class="row"><div><span class="caption">Auto-lock</span>After 5 minutes idle. Switching tabs locks the vault immediately unless you’re editing a login or setting up your vault.</div></div>
+  </div>
+  <p class="small">Keep an encrypted backup outside this browser and a separate way into each account.</p>
+  <button id="convert" class="text wide" hidden>Switch to a vault passphrase</button>
+  <button id="backupAction" class="secondary wide"></button>
+  <button id="verifyAction" class="text wide" hidden>Verify backup</button>
+  <p id="verifyStatus" class="small" role="status" hidden></p>
+  <details><summary>How verification codes work</summary><p class="small">Choose Codes, then Add code. Select a login or make a new one. Enter the authenticator setup key or choose a QR image, then confirm the new code on that service. Supports six-digit SHA-1 codes every 30 seconds.</p></details>
+  <details><summary>Agent autofill</summary><p class="small">Open a saved Instagram, Threads or TikTok login with an exact website, username and password. Choose Agent autofill to pair your private Creator Access app.</p><a href="/guide#autofill">Setup and limitations</a></details>
+  <details><summary>Agent requests</summary><p class="small">Agents can request a private handoff and check its status. You decide each time. They cannot open your logins or codes.</p><button class="text" id="manageInbox" type="button">Review requests</button><a href="/guide" class="guideLink">Agent guide</a><a href="/agents" id="agents">Fictional checks and WebMCP</a></details>
+</dialog>
+<div role="status" id="notice" hidden></div>
+<template id="draftTemplate"><div class="draftRow">
+  <div><strong>Unfinished draft</strong><p class="small"></p></div>
+  <div class="draftActions"><button type="button" class="text">Resume draft</button><button type="button" class="icon" aria-label="Discard draft"><!--i:close--></button></div>
+  <div class="draftChoices" hidden><button type="button" class="text">Keep</button><button type="button" class="danger">Discard</button></div>
+</div></template>
+<template id="accountTemplate"><li>
+  <button class="identity" aria-haspopup="dialog"><span class="mark"></span><span class="accountText"><bdi></bdi><bdi class="sub"></bdi></span></button>
+  <div class="codeArea"></div>
+  <button class="icon quick" title="Copy password" aria-label="Copy password"><!--i:copy--></button>
+</li></template>
+<template id="clockTemplate"><button class="otp" title="Copy verification code" aria-label="Copy verification code"><span class="digits" dir="ltr">••• •••</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="progress" pathLength="30" stroke-dasharray="30" cx="12" cy="12" r="9"/></svg><span class="seconds"></span></button></template>
+<script>/*APP*/</script>
+</body>
+</html>

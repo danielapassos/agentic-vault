@@ -1,0 +1,12 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    { "idx": 0, "version": "6", "when": 1797897600000, "tag": "0000_approvals", "breakpoints": true },
+    { "idx": 1, "version": "6", "when": 1798239900000, "tag": "0001_sync", "breakpoints": true },
+    { "idx": 2, "version": "6", "when": 1798241900000, "tag": "0002_reviews", "breakpoints": true },
+    { "idx": 3, "version": "6", "when": 1798392600000, "tag": "0003_permissions", "breakpoints": true },
+    { "idx": 4, "version": "6", "when": 1798398000000, "tag": "0004_standby", "breakpoints": true },
+    { "idx": 5, "version": "6", "when": 1798484800000, "tag": "0005_delivery", "breakpoints": true }
+  ]
+}

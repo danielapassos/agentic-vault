@@ -1,0 +1,24 @@
+<dialog id="gate" aria-labelledby="gateHeading" aria-describedby="gatePrompt">
+ <div class="bar">
+  <h2 id="gateHeading">Enable requests</h2>
+  <button type="button" class="close" id="gateCancel" aria-label="Close"><!--CLOSE--></button>
+ </div>
+ <p id="gatePrompt">Checking access…</p>
+ <form id="approvalForm" novalidate>
+   <div id="gateEntry" hidden>
+    <label for="deskPassword" id="passwordLabel">Approval password</label>
+    <input id="deskPassword" name="approval-password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" minlength="15" maxlength="256" required>
+    <div id="deskRepeat" hidden>
+      <label for="deskConfirm">Confirm password</label>
+      <input id="deskConfirm" name="confirm-password" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="256">
+      <p class="note">Use at least 15 characters. There’s no password reset.</p>
+    </div>
+   </div>
+   <p id="gateError" role="alert" class="error" hidden></p>
+   <button type="submit" class="primary wide" id="gateAction" disabled>Enable for 15 min</button>
+ </form>
+ <details id="why">
+   <summary>Why a separate password?</summary>
+   <p>ChatGPT controls who can open this page. This password unlocks the signing key that lets you enable agent requests. It stays in this browser. It cannot unlock your saved logins.</p>
+ </details>
+</dialog>

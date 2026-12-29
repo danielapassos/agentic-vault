@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepare,registration,hostRequest,unique} from './host-fixture.mjs';
+import {close,permissions} from './permissions-helper.mjs';
+
+test('hosted approval binds the intended task and account, clips expiry and leaves the code off',async t=>{
+  const {v,f,owner,arm,button}=await prepare(t,{hours:1});
+  const signup=registration();assert.equal((await hostRequest(f,signup)).status,200);
+  const args=await arm(signup.host,{duration:480});
+  assert.equal(f.log.at(-2).expires,(await(await f.inbox({op:'permissions'})).json()).grants[0].expires);
+  assert.equal((await f.rpc('read_hosted_check',args)).status,'armed');
+  for(const bad of [{trigger:owner.input.permission},{task:'trends'},{platform:'threads'},{run:unique()}])
+    assert.equal((await f.rpc('start_hosted_check',{...args,...bad})).status,'unavailable');
+  assert.equal((await f.rpc('start_hosted_check',args,'different-owner')).status,'unavailable');
+  assert.equal((await f.rpc('read_hosted_check',args)).status,'armed');
+  assert.equal((await f.rpc('start_hosted_check',args)).status,'queued');
+  assert.equal((await f.rpc('start_hosted_check',args)).status,'queued');
+  const poll={op:'poll',host:signup.host,proof:signup.proof};
+  const a=await (await hostRequest(f,poll)).json();
+  assert.equal(a.state,'claimed');assert.equal(a.code,false);
+  assert(!('ticket' in await(await hostRequest(f,poll)).json()));
+  assert.equal((await f.rpc('start_hosted_check',args)).status,'running');
+  assert.equal(f.DB.prepare('SELECT ticket FROM standby_checks WHERE host=?').bind(signup.host).first().ticket,null);
+  const guard={...poll,op:'guard',run:a.run,lease:a.lease};
+  assert.equal((await hostRequest(f,guard)).status,200);
+  v.click(button('stop'));await v.until(()=>!button('stop')&&!!button('pair'),'withdraw');
+  assert.equal((await hostRequest(f,guard)).status,403);
+  assert.equal((await f.rpc('start_hosted_check',args)).status,'cancelled');
+  v.click('showEvents');assert.match(v.get('hostedHistory').textContent,/Stopped/);
+});
+test('owner may authorize an immediate check and revoke it while locked',async t=>{
+  const {v,f,arm,button}=await prepare(t);
+  const signup=registration();
+  await hostRequest(f,signup);await arm(signup.host,{include:true,immediate:true});
+  assert(!button('copy'));assert.match(v.get('hostedActive').textContent,/Queued/);
+  close(v);v.click('lock');await permissions(v);v.click('showHosted');
+  assert(!button('copy')&&!button('pair')&&button('stop'));
+  assert(!v.get('hostedPanel').textContent.includes('fictional'));
+  v.click(button('stop'));await v.until(()=>!button('stop'));
+  assert.equal((await(await hostRequest(f,{op:'poll',proof:signup.proof,host:signup.host})).json()).state,'closed');
+});
+test('a task permission alone never enables hosted sign-in or authenticator sharing',async t=>{
+ const {v,f,button}=await prepare(t,{pair:false});
+ assert(!button('pair'));assert(f.log.every(r=>!r.op.startsWith('standby')));
+ assert.match(v.get('hostedAdvice').textContent,/one-time pairing/);
+});
+test('2FA requires both permissions, the local host and new consent. Fingerprint and origin must match.',async t=>{
+ const {v,f,button,pairHost}=await prepare(t,{code:false});
+ const reg=registration({origin:'https://instagram.com'});
+ await hostRequest(f,reg);v.click(button('pair'));v.fill('hostedFinger',reg.host);v.click('standbySubmit');
+ await v.until(()=>!v.get('accessError').hidden);assert(v.get('hostedOptions').hidden);
+ v.click('standbyBack');
+ const good=registration();await hostRequest(f,good);await pairHost(good.host);
+ assert(v.get('hostedSeed').hidden);
+ v.click('hostedConsent');v.fill('hostedDuration','60');assert(v.get('standbySubmit').disabled);
+ v.click('standbyBack');assert.equal(v.get('hostedFinger').value,'');
+ assert(!f.log.some(x=>x.op==='standbyArm'));
+});
+test('the latest completed result remains visible on Hosted and the link opens the correct panel',async t=>{
+  const {v,f,arm,button}=await prepare(t);
+  const signup=registration();await hostRequest(f,signup);
+  await arm(signup.host,{immediate:true});
+  const base={host:signup.host,proof:signup.proof};
+  const c=await(await hostRequest(f,{...base,op:'poll'})).json();
+  assert.equal((await hostRequest(f,{...base,op:'finish',lease:c.lease,run:c.run,result:'observed'})).status,200);
+  v.click('reloadAccess');
+  await v.until(()=>!v.get('hostedPanel').hidden&&!button('stop')&&v.get('hostedRecent').textContent.includes('Signed-in controls observed'));
+  assert.match(v.get('hostedRecent').textContent,/Separate browser only/);
+  close(v);v.click('lock');
+  v.w.location.hash='#hosted';
+  await v.until(()=>v.get('access').open&&!v.get('hostedPanel').hidden&&!v.get('accessHome').hidden);
+  assert(!v.get('hostedUnlock').hidden);
+  assert(!v.get('hostedRecent').textContent.includes('fictional'));
+  v.click('hostedUnlock');assert(!v.get('access').open);
+});
+test('connection instructions need no grant, contain no account or references and make no request',async t=>{
+ const {v,f}=await prepare(t,{pair:false});
+ const previous=f.log.length;
+ v.get('taskConnect').open=true;v.click('connectionCopy');
+ await v.until(()=>v.copies.at(-1)?.includes('connection_test'));
+ const instructions=v.copies.at(-1);
+ assert(!/fictional|[0-9a-f]{32}/.test(instructions));assert.match(instructions,/read-only/);
+ assert.equal(f.log.length,previous);
+});
+test('a private task may read one run without a trigger, including after completion and until locked revocation',async t=>{
+ const {v,f,arm,button,owner}=await prepare(t);
+ const signup=registration();
+ await hostRequest(f,signup);await arm(signup.host,{immediate:true});
+ const claim=f.log.find(e=>e.op==='standbyArm');
+ v.click(button('shareReport'));await v.until(()=>button('copyReport'),'enable a receipt');
+ v.click(button('copyReport'));await v.until(()=>v.copies.at(-1)?.includes('hosted_report'),'copy an exact report');
+ const text=v.copies.at(-1),id=text.match(/id=([0-9a-f]{32})/)[1];
+ assert(!/fictional|trigger=|run=|standbyArm/.test(text));
+ for(const x of [owner.binding,owner.id,owner.input.permission,claim.run,signup.host,signup.proof,claim.ticket])assert(!text.includes(x));
+ assert(!v.get('access').textContent.includes(id));assert(!JSON.stringify(f.log).includes(id));
+ const r=await f.read(id);assert.equal(r.status,'hosted_report');assert.equal(r.state,'queued');
+ const base={host:signup.host,proof:signup.proof};
+ const c=await(await hostRequest(f,{...base,op:'poll'})).json();
+ await hostRequest(f,{...base,op:'finish',lease:c.lease,run:c.run,result:'blocked'});
+ assert.equal((await f.read(id)).result,'blocked');
+ close(v);v.click('lock');await permissions(v);v.click('showHosted');
+ assert(button('endReport')&&!button('copyReport'));assert(!v.get('access').textContent.includes('fictional'));
+ v.click(button('endReport'));await v.until(()=>!button('endReport')&&!v.get('accessHome').hidden);
+ assert.equal((await f.read(id)).status,'missing');
+});

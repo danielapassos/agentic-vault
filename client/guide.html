@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="<!--POLICY-->">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Agent guide · Creator Vault</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<!--ICON-->">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <a class="brand" href="/" aria-label="Owner only · Creator Vault" title="Owner only"><!--LOCK-->Creator Vault</a>
+ <nav aria-label="Owner only">
+  <span class="small">Owner only</span>
+  <a href="/" aria-label="Owner only · Passwords">Passwords</a>
+  <a href="/#requests" aria-label="Owner only · Requests">Requests</a>
+ </nav>
+</header>
+<main id="top">
+ <div class="intro">
+  <h1>Agent guide</h1>
+  <p>Start with read-only checks. Requests and hosted sign-ins need separate approval.</p>
+  <div class="links"><button class="primary" id="copyDirective">Copy task instructions</button><a href="#requests">Connect a task</a><a href="#standby">Hosted checks</a><a href="/guide.md">Plain text</a></div>
+  <p id="guideStatus" role="status" hidden></p>
+  <details id="taskText"><summary>Default instructions</summary><p id="directive"><!--DIRECTIVE--></p></details>
+ </div>
+ <section id="check" aria-labelledby="checker">
+   <h2 id="checker">What’s on screen?</h2>
+   <div class="scenarios" aria-label="Common cases">
+     <button data-case="instagram,unclear_warning">Instagram warning</button>
+     <button data-case="threads,hold">Threads hold</button>
+     <button data-case="tiktok,pending_submission">TikTok submission</button>
+   </div>
+   <div class="choices">
+     <label>Platform<select id="platform"><!--PLATFORMS--></select></label>
+     <label>Visible state<select id="signal"><!--SIGNALS--></select></label>
+   </div>
+   <div class="result" aria-live="polite" aria-atomic="true">
+     <p id="state"></p><h3 id="action"></h3><ol id="steps"></ol><p id="context"></p>
+   </div>
+   <p class="small">Guidance only. Inspect a native page only in a separately available, authorized browser. This guide never inspects or changes an account.</p>
+   <details><summary>Plugin input</summary><code id="example"></code></details>
+ </section>
+ <div class="manual">
+   <nav aria-label="Contents"><!--CONTENTS--></nav>
+   <article><!--CHAPTERS-->
+   <section id="reference"><h2>Research &amp; sources</h2><!--RESEARCH--></section>
+   <a href="#top">Back to top</a></article>
+ </div>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>

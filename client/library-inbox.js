@@ -1,0 +1,197 @@
+// No login fields, links, addresses or third-party text are accepted here.
+// The owner matches a reference against the originating task before deciding.
+const taskNames={creator:'Creator engagement',trends:'Cloud Trends and Culture',signins:'Check creator sign-ins',threads_reader:'Collect and verify Threads posts'};
+const siteNames={instagram:'Instagram',threads:'Threads',tiktok:'TikTok'};
+const signals={login:'Sign-in',two_factor:'Two-factor verification'};
+const stateNames={pending:'Awaiting review',handoff:'Handoff allowed',declined:'Declined',prepared:'Approval prepared',cancelled:'Withdrawn',expired:'Expired',revoked:'Permission revoked'};
+const outcomes={
+ handoff:'Return to your original task. Use its private takeover if offered. Verify the website before signing in. This decision alone cannot sign you in.',
+ declined:'No handoff was allowed. The task should leave this platform paused.',
+ prepared:'An approval was prepared for a separate app. This receipt cannot confirm download or sign-in. Stop the paired app to cancel a pending grant.',
+ cancelled:'Handoff withdrawn. This does not sign out a browser or undo any activity.',
+ revoked:'The permission was removed or replaced. This request can no longer be approved.',
+ expired:'The handoff window has closed. This does not sign out a browser.'
+};
+let reviewAccounts=new Map(),viewing=null,reviewEpoch=0,inboxBusy=false,returnInbox=false;
+const ref=r=>r.id.slice(0,8).toUpperCase();
+const dateLabel=time=>new Date(time).toLocaleString([],{
+ month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+});
+const validReview=r=>!!r&&typeof r.id==='string'&&/^[a-f0-9]{32}$/.test(r.id)&&
+  typeof r.task==='string'&&Object.hasOwn(taskNames,r.task)&&
+  typeof r.platform==='string'&&Object.hasOwn(siteNames,r.platform)&&
+  typeof r.signal==='string'&&Object.hasOwn(signals,r.signal)&&Object.hasOwn(stateNames,r.state)&&
+  Number.isSafeInteger(r.created)&&Number.isSafeInteger(r.expires)&&
+  (r.decided===null||Number.isSafeInteger(r.decided))&&(r.account===null||refValid(r.account))&&typeof r.pairing==='boolean';
+async function reviewCall(op,r,binding){
+  if(!['list','handoff','declined','prepared','cancelled'].includes(op))throw Error();
+  const data={op};
+  if(op!=='list'){
+    if(!validReview(r))throw Error();
+    Object.assign(data,{id:r.id,task:r.task,platform:r.platform,signal:r.signal});
+  }
+  if(op==='handoff'||op==='prepared'){
+    if(!refValid(binding))throw Error();
+    data.binding=binding;
+  }
+  return inboxPost(data);
+}
+async function inboxPost(data){
+  const {op}=data;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const result=await fetch('/api/task-reviews',{method:'POST',mode:'same-origin',credentials:'same-origin',
+      cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,
+      headers:{'content-type':'application/json','x-creator-inbox':'1'},body:JSON.stringify(data)});
+    if(!result.ok)throw Error(result.status===409?'changed':'connection');
+    const out=await result.json();
+    if(op==='list'){
+      if(!Array.isArray(out?.items)||out.items.length>48||!out.items.every(validReview))throw Error();
+    }else if(['declined','prepared','handoff','cancelled'].includes(op)&&out?.status!==op)throw Error();
+    return out;
+  }finally{clearTimeout(timer)}
+}
+function wipeReview(){
+  viewing=null;
+  $('reviewEntry').replaceChildren();$('reviewMatch').checked=false;
+  $('reviewApp').open=false;
+  for(const id of ['requestScope','requestAccount','requestLabel','requestTime','requestRef','reviewWindow','pairAdvice','recentAdvice'])text(id,'');
+}
+function hideReviews(){
+  reviewEpoch++;inboxBusy=false;reviewAccounts.clear();wipeReview();
+  for(const id of ['pendingRows','recentRows'])$(id).replaceChildren();
+  $('recentPanel').open=false;message('inboxError');message('inboxStatus');
+}
+const matchesReview=(scope,r)=>!!scope&&scope.platform===r.platform&&(r.signal==='two_factor'||!!scope.entry.hasPassword);
+function updateReviewButtons(){
+  $('refreshInbox').disabled=$('backInbox').disabled=$('declineReview').disabled=$('cancelHandoff').disabled=inboxBusy;
+  const known=!!(unlocked&&viewing?.account&&matchesReview(reviewAccounts.get(viewing.account),viewing));
+  $('reviewMatch').disabled=!known||inboxBusy;
+  const matched=known&&$('reviewMatch').checked&&!inboxBusy&&viewing?.state==='pending';
+  $('allowHandoff').disabled=!matched;
+  $('pairFromReview').disabled=!matched||!$('reviewEntry').value||!viewing.pairing||viewing.signal!=='login';
+}
+function reviewRow(r){
+  const button=document.createElement('button');button.className='row manage';button.type='button';
+  const description=document.createElement('span'),caption=document.createElement('span'),stamp=document.createElement('span');
+  caption.className='caption';stamp.className='reviewRef';
+  caption.textContent=taskNames[r.task]+' · '+dateLabel(r.decided??r.created);
+  description.append(caption,siteNames[r.platform]+' · '+(r.state==='pending'?signals[r.signal]:stateNames[r.state]));
+  stamp.textContent=ref(r);button.append(description,stamp);
+  button.addEventListener('click',()=>{if(!inboxBusy)showReview(r)});
+  return button;
+}
+const canPairReview=(item,r)=>r.pairing&&r.signal==='login'&&entryPlatform(item)===r.platform&&
+  reviewAccounts.get(r.account)?.entry===item;
+function showReview(r){
+  wipeReview();viewing=r;
+  const pending=r.state==='pending',handoff=r.state==='handoff';
+  message('inboxError');message('inboxStatus');
+  text('inboxTitle',pending?'Review request':stateNames[r.state]);
+  show('reviewHome',false);show('reviewOne');
+  text('requestScope',siteNames[r.platform]+' · '+signals[r.signal]);
+  text('requestLabel',taskNames[r.task]);text('requestRef',ref(r));
+  text('requestTime',dateLabel(r.created));
+  message('reviewWindow',pending||handoff?'Expires '+dateLabel(r.expires):'');
+  show('pendingActions',pending);show('cancelHandoff',handoff);
+  message('recentAdvice',pending?'':outcomes[r.state]);
+  const account=unlocked&&reviewAccounts.get(r.account);
+  const known=matchesReview(account,r);
+  text('requestAccount',known?accountLabel(account):unlocked?'Matching login unavailable':'Locked');
+  show('reviewUnlock',!!(pending&&revision&&!unlocked));
+  message('pairAdvice',pending&&!known?(revision&&!unlocked?'Unlock to verify the saved login before approving.':'Open the vault with the exact saved login to approve this request.'):'');
+  const pair=!!(pending&&known&&canPairReview(account.entry,r));
+  show('reviewApp',pair);show('reviewSelect',pair);show('pairFromReview',pair);
+  if(pair){
+    $('reviewEntry').add(new Option('Choose a login',''));
+    $('reviewEntry').add(new Option(accountLabel(account),account.entry.id));
+  }
+  updateReviewButtons();
+  $(pending&&known?'reviewMatch':'backInbox').focus();
+}
+async function loadReviews(notice=''){
+  if(inboxBusy||!$('inbox').open)return;
+  hideReviews();
+  const generation=reviewEpoch;
+  inboxBusy=true;updateReviewButtons();
+  text('inboxTitle','Agent requests');show('reviewHome');show('reviewOne',false);show('reviewBlank',false);show('recentPanel',false);
+  message('inboxStatus','Checking requests…');
+  try{
+    const [{items},accounts]=await Promise.all([reviewCall('list'),localAccounts()]);
+    if(generation!==reviewEpoch)return;
+    reviewAccounts=accounts;
+    const pending=items.filter(r=>r.state==='pending');
+    for(const r of items)$(r.state==='pending'?'pendingRows':'recentRows').append(reviewRow(r));
+    show('recentPanel',items.length>pending.length);show('reviewBlank',!pending.length);
+    message('inboxCount',pending.length?String(pending.length):'');
+    message('inboxStatus',notice);
+  }catch{
+    if(generation!==reviewEpoch)return;
+    message('inboxCount');message('inboxStatus',notice);message('inboxError','Couldn’t check requests. Refresh when connected.');
+  }finally{if(generation===reviewEpoch){inboxBusy=false;updateReviewButtons()}}
+}
+async function openInbox(fromLink=false){
+  if(fromLink===true){
+    // An old inbox bookmark is also a useful way back to the library.
+    // Never interrupt typing to open an empty or delayed review dialog.
+    const at=epoch;
+    const generation=reviewEpoch;
+    const start=lastActivity;
+    let count;
+    try{count=(await reviewCall('list')).items.filter(r=>r.state==='pending').length}
+    catch{
+      if(at===epoch&&!document.hidden&&!document.querySelector('dialog[open]'))notify('Couldn’t check agent requests. Try again from Agent requests.');
+      return;
+    }
+    if(at!==epoch||document.hidden||generation!==reviewEpoch)return;
+    message('inboxCount',count?String(count):'');
+    if(!count||lastActivity!==start||$('unlockPhrase').value||$('query').value)return;
+  }
+  if(busy||$('inbox').open||$('requestList').disabled)return;
+  if($('settings').open)closeDialog($('settings'));
+  if(document.querySelector('dialog[open]'))return;
+  $('inbox').showModal();loadReviews();
+}
+async function decideReview(op){
+  const r=viewing,generation=reviewEpoch;
+  if(inboxBusy||!r||!$('inbox').open||!['handoff','declined','cancelled'].includes(op))return;
+  const scope=op==='handoff'&&reviewAccounts.get(r.account);
+  if(op==='handoff'&&(!$('reviewMatch').checked||!matchesReview(scope,r)||!unlocked))return;
+  inboxBusy=true;updateReviewButtons();message('inboxError');
+  try{
+    if(scope)await verifyLocalAccount(scope);
+    if(generation!==reviewEpoch)return;
+    await reviewCall(op,r,scope?.binding);
+    if(generation!==reviewEpoch)return;
+    inboxBusy=false;await loadReviews(outcomes[op]);
+  }catch(e){
+    if(generation!==reviewEpoch)return;
+    inboxBusy=false;updateReviewButtons();
+    $('allowHandoff').disabled=$('pairFromReview').disabled=$('declineReview').disabled=$('cancelHandoff').disabled=true;
+    $('reviewMatch').checked=false;viewing=null;
+    message('inboxError',e.message==='changed'?'Already handled, revoked or expired. Return to all requests.':e.message==='sync'||e.message==='version'?'Review the latest vault and sync changes before approving.':'Couldn’t confirm the decision. Refresh all requests before trying again.');
+  }
+}
+on('requestList',openInbox);on('manageInbox',openInbox);on('inboxAccess',()=>openAccess());
+on('refreshInbox',()=>loadReviews());on('backInbox',()=>loadReviews());
+on('allowHandoff',()=>decideReview('handoff'));on('declineReview',()=>decideReview('declined'));
+on('cancelHandoff',()=>decideReview('cancelled'));
+$('reviewMatch').addEventListener('change',updateReviewButtons);
+$('reviewEntry').addEventListener('change',updateReviewButtons);
+on('reviewUnlock',()=>{
+  if(inboxBusy||unlocked||!revision)return;
+  closeDialog($('inbox'));returnAccess=false;pendingAdd='';returnInbox=true;$(device?'unlock':'unlockPhrase').focus();
+});
+on('pairFromReview',()=>{
+  const r=viewing;
+  if(!unlocked||busy||inboxBusy||!r||!$('reviewMatch').checked||r.state!=='pending')return;
+  const item=entries.find(x=>x.id===$('reviewEntry').value);
+  if(!item||!canPairReview(item,r))return;
+  if(link&&(needsReview()||syncState==='waiting')){message('inboxError','Review sync changes first.');return}
+  closeDialog($('inbox'));selected=item;openPair(r);
+});
+on('inboxAdd',()=>{
+  if(busy||inboxBusy||!$('inbox').open)return;
+  closeDialog($('inbox'));startEntry(false);
+});

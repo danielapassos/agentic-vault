@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-APPHASH'; worker-src blob:; img-src data:; connect-src CONNECTIONS; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex,nofollow">
+<title>Studio checks · Creator Vault</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<!--ICON-->">
+<style>/*STYLE*/</style>
+</head>
+<body data-locked>
+<header>
+  <div class="brand"><!--LOCK-->Creator Vault</div>
+  <nav aria-label="Workspace">
+    <a href="/" class="action">Passwords</a>
+    <button type="button" class="action" id="historyOpen" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.1 10A9 9 0 1 1 5 17.7M3 4.7V10h5.3M12 7.6v5l3 1.8"/></svg>Activity
+    </button>
+    <button type="button" id="settingsOpen" class="action icon" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+    </button>
+  </nav>
+</header>
+<main>
+ <noscript>Enable JavaScript to use Creator Vault.</noscript>
+ <section id="home" class="home" aria-labelledby="homeTitle">
+   <!--CARDS-->
+   <h1 id="homeTitle">Studio checks</h1>
+   <p id="homeDetail">Fictional Studio checks only. Saved logins stay private.</p>
+   <button id="enableTools" class="primary" aria-haspopup="dialog" disabled>Enable for 15 min</button>
+   <a class="guideLink" href="/#requests">Open sign-in requests</a><a class="guideLink" href="/guide">Agent guide</a>
+   <p id="startupError" role="alert" class="error" hidden></p>
+ </section>
+ <section id="desk" aria-labelledby="jobTitle" hidden>
+  <div class="requestMeta"><span id="sourceName"></span><span id="clock" role="timer"></span></div>
+  <div aria-live="polite" aria-atomic="true">
+    <h1 id="jobTitle" tabindex="-1">Sign-in request</h1>
+    <p id="explain"></p>
+  </div>
+  <dl class="rows" id="scope">
+   <div><dt>Task</dt><dd id="jobAgent"></dd></div>
+   <div><dt>Account</dt><dd>test_creator</dd></div>
+   <div><dt>Website</dt><dd>studio.example</dd></div>
+   <div><dt>Permission</dt><dd>Read status only</dd></div>
+   <div id="requestRef" hidden><dt>Request ID</dt><dd id="reference"></dd></div>
+  </dl>
+  <p class="note" id="limit"></p>
+  <div id="choices" class="actions" hidden>
+    <button type="button" id="deny" class="secondary">Decline</button>
+    <button type="button" id="once" class="primary">Approve once</button>
+  </div>
+  <div id="decision" class="actions" hidden>
+    <button type="button" id="cancel" class="secondary" hidden>Cancel</button>
+    <button type="button" id="proceed" class="primary">Done</button>
+  </div>
+  <button type="button" id="window" class="text" hidden>Allow up to 3 checks in 15 min</button>
+ </section>
+ <div id="control" hidden>
+   <div class="session"><span id="gateTime" role="timer"></span><button type="button" id="lockSite" class="text">Lock now</button></div>
+ </div>
+ <div id="notice" class="toast" role="status" hidden></div>
+</main>
+<!--GATE-->
+<dialog aria-labelledby="settingsTitle" id="settings">
+ <div class="bar"><h2 id="settingsTitle">Settings</h2><button class="close" id="settingsClose" aria-label="Close settings"><!--CLOSE--></button></div>
+ <h3>Agent connections</h3>
+ <dl class="rows">
+  <div><dt>Creator Vault plugin</dt><dd id="toolStatus">Off</dd></div>
+  <div><dt>WebMCP</dt><dd id="webState">Off</dd></div>
+ </dl>
+ <p class="note" id="webDetail">WebMCP requires a compatible browser. Live verification is pending.</p>
+ <details id="usage">
+  <summary>How to request a check</summary>
+  <p>This simulation creates a real approval request for the fictional Studio account. To try it, enable requests, keep this page open and use the prompt in a chat with Creator Vault.</p>
+  <blockquote>Request a Studio check for the creator task. Show me the request ID and wait.</blockquote>
+  <p>Match the ID before approving. Then ask the same chat to read the result. Requests expire after two minutes.</p>
+ </details>
+ <button type="button" id="pause" class="secondary wide" hidden>Pause requests</button>
+ <button type="button" id="revoke" class="secondary wide" hidden>Revoke local permissions</button>
+ <button type="button" id="labOpen" class="item">Simulate a request<span aria-hidden="true" class="plus">+</span></button>
+</dialog>
+<dialog aria-labelledby="activityTitle" id="activity">
+ <div class="bar"><h2 id="activityTitle">Activity</h2><button id="historyClose" class="close" aria-label="Close activity"><!--CLOSE--></button></div>
+ <p class="note">Requests in this session</p>
+ <div id="events"></div>
+ <button type="button" id="exportLog" class="secondary wide" hidden>Download activity</button>
+</dialog>
+<dialog aria-labelledby="labTitle" id="lab">
+ <div class="bar"><h2 id="labTitle">Simulate a request</h2><button class="close" id="labClose" aria-label="Close simulation"><!--CLOSE--></button></div>
+ <p>Studio uses a fictional account. No social accounts are connected.</p>
+ <label for="agent">Task</label>
+ <select id="agent">
+   <option value="creator">Creator engagement</option>
+   <option value="trends">Cloud Trends and Culture</option>
+ </select>
+ <label for="scenario">Scenario</label>
+ <select id="scenario">
+   <option value="normal">Check existing session</option>
+   <option value="fresh">Session expired</option>
+   <option value="disconnect">Browser disconnected</option>
+   <option value="wrong">Account changed</option>
+   <option value="step">Device approval required</option>
+   <option value="lost">Reply lost after sign-in</option>
+ </select>
+ <button type="button" class="primary wide" id="run" disabled>Start simulation</button>
+</dialog>
+<script type="application/json" id="source">/*BUNDLE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

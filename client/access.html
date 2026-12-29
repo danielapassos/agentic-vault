@@ -1,0 +1,115 @@
+<dialog id="access" aria-labelledby="accessTitle">
+  <div class="bar"><h2 id="accessTitle" tabindex="-1">Agent access</h2><button type="button" data-close aria-label="Close agent access"><!--i:close--></button></div>
+  <section id="accessHome" hidden>
+    <div class="switch" role="group" aria-label="Agent access">
+      <button type="button" id="showRules" aria-pressed="true">Permissions</button>
+      <button type="button" id="showHosted" aria-pressed="false">Hosted</button>
+      <button type="button" id="showEvents" aria-pressed="false">Activity</button>
+    </div>
+    <section id="rulePanel">
+      <p class="small">Choose which tasks can ask for help. You approve each request. Agents never see your password or verification codes.</p>
+      <div id="ruleList"></div>
+      <p id="noRules" hidden>No active permissions</p>
+      <p id="accessAdvice" class="small" hidden></p>
+      <button id="addRule" type="button" class="primary wide" hidden><!--i:plus-->Add permission</button>
+      <button id="accessUnlock" type="button" class="primary wide" hidden><!--i:lock-->Unlock to manage</button>
+      <button id="accessAdd" type="button" class="primary wide" hidden><!--i:plus-->Add password</button>
+      <button id="revokeAll" type="button" class="danger wide" hidden>Revoke all permissions</button>
+    </section>
+    <section id="hostedPanel" hidden>
+      <p class="small">Each check uses a separate OpenAI browser. Your ChatGPT tabs stay as they are.</p>
+      <div id="linkedDevices" aria-live="polite"></div>
+      <p id="linkPending" class="small" role="status" hidden></p>
+      <div id="hostedActive"></div>
+      <div id="hostedRecent" aria-live="polite"></div>
+      <div id="hostedChoices"></div>
+      <p id="hostedAdvice" class="small" hidden></p>
+      <button type="button" class="primary wide" id="hostedUnlock" hidden><!--i:lock-->Unlock to pair</button>
+      <button type="button" class="secondary wide" id="hostedRules" hidden>Choose permissions</button>
+      <details class="hostSection" id="deviceSetup">
+        <summary id="linkSummary">Link a host</summary>
+        <form id="deviceForm" autocomplete="off">
+          <p class="small">Use the ID from a computer you control. This link lasts 30 days. You still approve each sign-in. <a href="/guide#linux">Set up Linux</a></p>
+          <label for="deviceCode">Host ID</label>
+          <input type="text" id="deviceCode" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="54" required placeholder="CVH-…">
+          <button type="submit" class="secondary wide" id="connectDevice">Link host</button>
+        </form>
+      </details>
+      <details class="hostSection" id="taskConnect">
+        <summary>Check a task’s connection</summary>
+        <p class="small">Paste this read-only check into the intended private task. It checks review-store access and compares tool fields. The host, permissions and browser sign-in remain unverified.</p>
+        <button type="button" id="connectionCopy" class="text"><!--i:copy-->Copy connection check</button>
+      </details>
+      <div class="accessLinks"><a href="/guide#linux">Linux setup</a><a href="/guide#host-access">Task access</a><a href="/creator-access.zip" download>Creator Access ↓</a></div>
+    </section>
+    <section id="eventPanel" hidden>
+      <p class="small">Up to 80 events from the last 30 days. An approval doesn’t confirm a successful sign-in.</p>
+      <div id="hostedHistory"></div>
+      <div id="eventList"></div>
+      <p id="noEvents" hidden>No recent activity</p>
+    </section>
+    <div class="accessLinks"><button id="reloadAccess" type="button" class="text">Refresh</button><a href="/guide#requests">Agent guide</a></div>
+  </section>
+  <form id="accessForm" autocomplete="off" hidden>
+    <fieldset id="ruleFields" aria-label="Permission details">
+    <label class="timeChoice">Saved login<select id="ruleLogin" required></select><!--i:down--></label>
+    <label class="timeChoice">Task<select id="ruleTask" required></select><!--i:down--></label>
+    <fieldset class="scopeChecks">
+      <legend>Allow requests for</legend>
+      <p class="small" id="onlyCodeAdvice" hidden></p>
+      <label class="check"><input id="ruleSignIn" type="checkbox" checked>Sign-in help</label>
+      <label class="check"><input id="ruleCode" type="checkbox">2FA help (verification prompts)</label>
+      <label class="check"><input id="rulePair" type="checkbox">One-time pairing with Creator Access</label>
+      <p class="small" id="pairLimit" hidden>Pairing still requires your approval. For a separate browser check, open Hosted after saving. Sharing an authenticator key is optional and off by default.</p>
+    </fieldset>
+    <label class="timeChoice">Expires in<select id="ruleDuration">
+      <option value="1">1 hour</option><option value="8" selected>8 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option>
+    </select><!--i:down--></label>
+    <p class="small" id="ruleHint">This only lets the task ask for help. You’ll copy private instructions to the task after saving.</p>
+    </fieldset>
+    <div class="buttons"><button id="ruleBack" type="button" class="secondary">Cancel</button><button id="saveRule" type="submit" class="primary">Save permission</button></div>
+  </form>
+  <form id="standbyForm" autocomplete="off" hidden>
+    <div class="hostedScope"><strong id="hostedTask"></strong><bdi id="hostedLogin"></bdi><bdi id="hostedOrigin" class="small"></bdi></div>
+    <fieldset id="hostedFields">
+      <label for="hostedFinger">Host fingerprint</label>
+      <input id="hostedFinger" type="text" required spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="35" placeholder="24 characters from Creator Access">
+      <p class="small" id="hostedHint">Copy this from your trusted host. Never use a fingerprint sent by an agent or a website.</p>
+      <section id="hostedOptions" hidden>
+        <p class="small" id="hostedMatch"></p>
+        <label class="timeChoice">Start<select id="hostedStart">
+          <option value="task">Once, when this task asks</option>
+          <option value="now">Now, without a task</option>
+        </select><!--i:down--></label>
+        <label class="timeChoice">Expires in<select id="hostedDuration">
+          <option value="15">15 minutes</option><option value="60">1 hour</option><option value="480">8 hours</option>
+        </select><!--i:down--></label>
+        <p class="small" id="hostedLimit"></p>
+        <div id="hostedSeed" hidden>
+          <label class="check"><input id="hostedCode" type="checkbox">Include authenticator key</label>
+          <p class="small">This gives the trusted host a reusable key that can generate future codes. Only include it if you control the host.</p>
+        </div>
+        <p id="hostedManual" class="small">If verification is needed, the host will pause for you.</p>
+        <label class="check" id="stopChoice"><input id="hostedStop" type="checkbox">Let this task stop this check if I ask</label>
+        <label class="check"><input id="hostedConsent" type="checkbox">Allow one sign-in with this login and accept API charges.</label>
+      </section>
+    </fieldset>
+    <div class="buttons"><button id="standbyBack" type="button" class="secondary">Cancel</button><button id="standbySubmit" class="primary" type="submit">Check host</button></div>
+  </form>
+  <section id="accessConfirm" hidden>
+    <p id="revokePrompt"></p>
+    <p class="small">This stops new requests, pending approvals, hosted checks and active handoffs. Revoking all also stops sharing host status. It can’t sign out an existing session or recall a file you’ve already downloaded.</p>
+    <div class="buttons"><button id="keepRule" type="button" class="secondary">Cancel</button><button id="confirmRevoke" class="destructive" type="button">Revoke</button></div>
+  </section>
+  <p id="accessStatus" role="status" class="small" hidden></p>
+  <p id="accessError" role="alert" class="error" hidden></p>
+  <button id="accessRetry" type="button" class="secondary wide" hidden>Refresh permissions</button>
+</dialog>
+<template id="permissionRow"><article class="permission">
+  <span class="caption"></span><strong></strong><bdi></bdi><p class="small"></p>
+  <div class="permissionActions">
+    <button class="text" type="button" data-permit="copy"><!--i:copy-->Copy task instructions</button>
+    <button class="text" type="button" data-permit="edit">Edit</button>
+    <button class="danger" type="button" data-permit="revoke">Revoke</button>
+  </div>
+</article></template>

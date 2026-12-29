@@ -1,0 +1,28 @@
+<dialog id="fill" aria-labelledby="fillTitle">
+  <div class="bar"><h2 id="fillTitle">Agent autofill</h2><button type="button" data-close aria-label="Close autofill"><!--i:close--></button></div>
+  <p>Allow one sign-in through your private Creator Access app. This needs a separate Agents API session.</p>
+  <p id="fillReview" class="small" hidden></p>
+  <div class="rows">
+    <div class="row"><div><span class="caption">Exact website</span><span id="fillOrigin"></span></div></div>
+    <div class="row"><div><span class="caption">Login</span><bdi id="fillLogin"></bdi></div></div>
+  </div>
+  <form id="fillForm" autocomplete="off" novalidate>
+    <label>Pairing request<input type="file" id="pairFile" accept=".cvpair"></label>
+    <p class="small" id="pairIntro">Create a request on your trusted computer. Never accept a file from a website, message or agent.</p>
+    <div id="fillOptions" hidden>
+      <label>Pairing fingerprint<input type="text" id="pairCheck" placeholder="12 characters from Creator Access" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="20"></label>
+      <p class="small" id="fillExpiry"></p>
+      <label class="timeChoice">Allow one sign-in within<select id="fillDuration"><option value="900">15 minutes</option><option value="28800">8 hours on standby</option></select><!--i:down--></label>
+      <p id="manualCode" class="small" hidden>This authenticator key is unsupported for autofill. You’ll need to handle any code prompt yourself.</p>
+      <div id="fillTotp" hidden>
+        <label class="check"><input id="shareCode" type="checkbox">Include authenticator setup key</label>
+        <p class="small">This lets the trusted app generate a code for an explicit authenticator challenge. Anyone with the decrypted key could generate future codes. Leave off unless you trust the host.</p>
+      </div>
+      <p class="small">The trusted app can decrypt this login. It submits matching fields outside the model. Security alerts, account holds and ambiguous prompts still need you.</p>
+    </div>
+    <p class="error" id="fillError" role="alert" hidden></p>
+    <button class="primary wide" id="fillSubmit" disabled>Download one-use approval</button>
+    <p id="fillStatus" class="small" role="status" hidden></p>
+  </form>
+  <a class="guideLink" href="/guide#autofill">Autofill setup guide</a>
+</dialog>

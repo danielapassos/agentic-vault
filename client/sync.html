@@ -1,0 +1,23 @@
+<dialog id="sync" aria-labelledby="syncTitle">
+  <div class="bar"><h2 id="syncTitle">Encrypted sync</h2><button type="button" data-close aria-label="Close sync settings"><!--i:close--></button></div>
+  <p id="syncDetail"></p>
+  <p id="syncStamp" class="small" hidden></p>
+  <form id="syncForm" autocomplete="off" novalidate>
+    <div id="syncSecret" hidden>
+      <label><span id="syncLabel">Vault passphrase</span><input type="password" id="syncPhrase" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label id="syncRepeatRow" hidden>Confirm passphrase<input type="password" id="syncRepeat" maxlength="512" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <p class="small" id="syncPhraseNote" hidden>At least 15 characters. Keep it safe. There’s no reset.</p>
+    </div>
+    <p id="syncError" class="error" role="alert" hidden></p>
+    <button class="primary wide" id="syncSubmit">Turn on sync</button>
+  </form>
+  <button class="text wide" id="syncBackup" hidden>Back up this browser</button>
+  <button class="secondary wide" id="takeRemote" hidden>Use the synced copy</button>
+  <button class="text wide" id="disconnect" hidden>Stop syncing this browser</button>
+  <button class="danger wide" id="removeRemote" hidden>Delete synced copy</button>
+  <button class="text wide" id="syncCancel" hidden>Cancel</button>
+  <details><summary>How sync works</summary>
+    <p class="small">Only the encrypted vault and its version information go to this private Site. Changes sync when you save and while the vault is open. After an outage, unlock it to catch up.</p>
+    <p class="small">On another device, open this Site with the same ChatGPT account, choose Open synced vault and enter the vault passphrase. Keep a separate backup in case a device is lost or an edit is synced by mistake.</p>
+  </details>
+</dialog>

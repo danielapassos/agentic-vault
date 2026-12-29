@@ -1,0 +1,68 @@
+header a,nav a{text-decoration:none;color:inherit}
+nav{gap:1.25rem;margin-right:0;color:var(--muted)}
+nav a{font-size:.94rem}
+header nav{flex-wrap:wrap}
+main{max-width:59rem;padding-bottom:6rem}
+.intro{max-width:34rem}
+h1{font-size:clamp(2.2rem,5vw,3rem)}
+.intro>p:first-of-type{font-size:1.14rem;margin-top:1rem;max-width:32rem;line-height:1.52}
+.links,.scenarios{display:flex;gap:.6rem 1.1rem;align-items:center;flex-wrap:wrap}
+.links{margin-top:1.5rem}
+#guideStatus{font-size:.92rem;margin-top:1rem}
+details{border-top:0;margin-top:.64rem;padding-top:0}
+summary{color:var(--muted);font-size:.93rem}
+#check{margin:2.7rem 0 2rem;border:1px solid var(--line);border-radius:1.5rem;padding:clamp(1rem,4vw,2rem)}
+#check h2{font-size:1.5rem;letter-spacing:-.04em}
+.scenarios{margin:1.1rem 0;gap:.55rem}
+.scenarios button{color:var(--muted);font-size:.9rem;line-height:1.35;min-height:2.35rem;padding:.46rem .88rem;border:1px solid var(--line)}
+.scenarios button[aria-pressed=true]{color:var(--blue);background:var(--soft);border-color:transparent}
+.choices{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}
+label{min-width:0;margin-top:.25rem;position:relative}
+label::after{content:"";position:absolute;bottom:1.26rem;right:1.08rem;transform:rotate(45deg);width:.42rem;height:.42rem;border-right:1.65px solid currentColor;border-bottom:1.65px solid currentColor;pointer-events:none}
+.result{background:var(--soft);padding:clamp(1.05rem,3vw,1.65rem);margin:1.35rem 0 1rem;border-radius:1.06rem}
+#state{color:var(--blue);font-size:.925rem;font-weight:560}
+h3{margin:.3rem 0 .75rem;letter-spacing:-.035em;font-size:1.32rem;line-height:1.36}
+ol{padding-left:1.45rem;line-height:1.55}
+li{padding-left:.18rem;margin:.65rem 0}
+li::marker{font-weight:580;color:var(--muted)}
+#context{padding-top:1rem;border-top:1px solid var(--line)}
+code{display:block;padding:1rem;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;border-radius:.7rem;font-size:.94rem}
+.manual{display:grid;grid-template-columns:13.5rem 1fr;gap:clamp(1.4rem,4vw,3.25rem)}
+.manual nav{display:flex;flex-direction:column;align-items:flex-start;position:sticky;top:2rem;align-self:start;gap:.75rem;padding:1.7rem 0}
+article{min-width:0}
+article section{padding:1.65rem 0 2.3rem;border-top:1px solid var(--line);overflow-wrap:anywhere;scroll-margin-top:1.3rem}
+article h2{margin-bottom:1.55rem}
+article h3{font-size:1.055rem;letter-spacing:-.018em;margin:1.6rem 0 .3rem}
+article p{line-height:1.65}
+article .sources{display:flex;gap:.55rem 1rem;flex-wrap:wrap;margin:.7rem 0 1.65rem}
+article a,.links a{font-size:.93rem;text-underline-offset:.21rem}
+article .getApp{margin:1.2rem 0}
+article .getApp a{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.23rem .6rem;padding:.7rem 1.15rem;color:white;background:var(--blue);border-radius:1.5rem;text-decoration:none;font-weight:550}
+article .getApp span{font-size:.8rem;font-weight:410}
+article code{margin:1rem 0;font-size:.88rem;line-height:1.7;word-break:break-word}
+@media(max-width:45rem){
+ .manual{display:block}
+ .manual nav{position:static;display:flex;flex-direction:row;flex-wrap:wrap;gap:.66rem 1rem;padding:.5rem 0 2rem}
+ header nav{gap:.7rem}
+ header nav a{font-size:.87rem}
+ .choices{grid-template-columns:1fr;gap:.7rem}
+ .scenarios{gap:.38rem}
+ .scenarios button{font-size:.87rem;padding:.46rem .7rem}
+}
+@media(max-width:30rem){
+ header{align-items:flex-start;height:auto;gap:.9rem;padding-top:1.36rem;flex-wrap:wrap}
+ header nav a:first-of-type{display:none}
+ .brand{font-size:1.08rem}
+ select{padding-left:.6rem;font-size:1rem}
+ .intro>p:first-of-type{font-size:1.03rem}
+}
+
+.taskSetup{padding:.6rem 0 1.3rem}
+.taskSetup p.small{margin-top:.85rem}
+.taskSetup code{max-height:17rem;overflow:auto}
+.taskSetup .links{margin-top:.6rem}
+.taskSetup #requestDirective{user-select:all}
+.manual nav{max-height:calc(100vh - 4rem);overflow:auto}
+@media(max-width:45rem){.manual nav{max-height:unset}}
+#linux code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+#linux code.digest{font-size:.91rem;font-variant-numeric:tabular-nums}

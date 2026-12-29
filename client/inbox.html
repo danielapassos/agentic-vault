@@ -1,0 +1,48 @@
+<dialog id="inbox" aria-labelledby="inboxTitle">
+  <div class="bar"><h2 id="inboxTitle">Agent requests</h2><button type="button" data-close aria-label="Close requests"><!--i:close--></button></div>
+  <section id="reviewHome">
+    <p class="small">When an agent needs help signing in, you can review its request here. Your logins stay private.</p>
+    <div class="reviewBlank" id="reviewBlank" hidden>
+      <!--i:inbox--><h3>No pending requests</h3>
+      <button id="inboxAdd" class="primary" type="button"><!--i:plus-->Add password</button>
+    </div>
+    <div id="pendingRows" class="rows"></div>
+    <div class="accessLinks"><button type="button" id="refreshInbox" class="text">Refresh requests</button><button type="button" id="inboxAccess" class="text">Agent access</button></div>
+    <details id="recentPanel" hidden><summary>Recent decisions</summary><div id="recentRows" class="rows"></div></details>
+    <details><summary>How agents ask for help</summary>
+      <p class="small">Choose Agent access, add a permission, then copy its instructions to the private task. When it sees a sign-in prompt, it can send a request and show you a reference. You decide what happens next.</p>
+      <a href="/guide#requests">Read the setup guide</a>
+    </details>
+  </section>
+  <section id="reviewOne" hidden>
+    <p id="requestScope"></p>
+    <div class="rows">
+      <div class="row"><div><span class="caption">Task label</span><span id="requestLabel"></span></div></div>
+      <div class="row"><div><span class="caption">Saved login</span><bdi id="requestAccount"></bdi></div></div>
+      <div class="row"><div><span class="caption">Reference</span><strong id="requestRef"></strong></div></div>
+      <div class="row"><div><span class="caption">Requested</span><span id="requestTime"></span></div></div>
+    </div>
+    <p class="small" id="reviewWindow"></p>
+    <div id="pendingActions">
+      <p class="small">Tasks supply their own labels. Check the reference in your original task. Decline an unfamiliar request or an unexpected security warning.</p>
+      <p id="pairAdvice" class="small" hidden></p>
+      <button class="text" id="reviewUnlock" type="button" hidden>Unlock vault</button>
+      <label class="check"><input type="checkbox" id="reviewMatch">I recognize this login, task and reference</label>
+      <button class="primary wide" id="allowHandoff" type="button" disabled>Allow private handoff</button>
+      <p class="small">Return to the original task to sign in privately. This allows it to ask for takeover for up to 10 minutes. No password or code is shared.</p>
+      <details id="reviewApp">
+        <summary>Use Creator Access instead</summary>
+        <p class="small">For a separate Agents API session. Pair this login once with your own trusted app. Verification codes stay in the vault. The original ChatGPT tab stays paused.</p>
+        <label id="reviewSelect" class="timeChoice" hidden>Saved login<select id="reviewEntry"></select><!--i:down--></label>
+        <button class="secondary wide" id="pairFromReview" type="button" hidden disabled>Review one sign-in</button>
+        <a href="/guide#autofill">Companion setup</a>
+      </details>
+      <button id="declineReview" class="danger wide" type="button">Decline</button>
+    </div>
+    <p class="small" id="recentAdvice" hidden></p>
+    <button type="button" class="danger wide" id="cancelHandoff" hidden>Withdraw handoff</button>
+    <button type="button" class="text wide" id="backInbox">All requests</button>
+  </section>
+  <p class="error" role="alert" id="inboxError" hidden></p>
+  <p role="status" class="small" id="inboxStatus" hidden></p>
+</dialog>

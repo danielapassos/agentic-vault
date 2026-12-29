@@ -1,0 +1,33 @@
+dialog{background:#fff;color:var(--ink);border:1px solid #1418200e;box-shadow:0 18px 74px #161d3124,0 1px 5px #19284e0a;border-radius:1.55rem;padding:1.8rem 1.9rem;width:min(27rem,calc(100% - 2rem));max-width:none;max-height:calc(100svh - 2rem);overscroll-behavior:contain;margin:auto}
+dialog::backdrop{background:rgba(24,27,34,.2);backdrop-filter:blur(5px)}
+body:has(dialog[open]){overflow:hidden}
+.bar{margin:0 -.65rem .6rem 0}
+.close{flex-shrink:0}
+.close svg{width:1.36rem;height:1.36rem}
+dialog p{line-height:1.48}
+label{display:block;font-weight:500;font-size:.93rem;margin:1.17rem 0 .38rem}
+input,select{display:block;line-height:1.3;width:100%;height:3rem;padding:0 .85rem;background:#fff;border:1px solid #d6d8dd;border-radius:.78rem}
+input:focus-visible,select:focus-visible{border-color:var(--blue);outline:3px solid #e4edff;outline-offset:0}
+select{appearance:none;padding-right:2.1rem;text-overflow:ellipsis;background: no-repeat right .9rem center/1rem url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23525459' stroke-width='1.45' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E")}
+.wide{margin-top:1.45rem;width:100%}
+#gateError,#deskRepeat p{margin-top:.8rem}
+details{margin-top:1.25rem}
+summary{font-size:.93rem;line-height:1.5;font-weight:500;list-style:none;padding:.55rem 0;display:flex;align-items:center;gap:.4rem}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:.4rem;height:.4rem;border-bottom:1.5px solid;border-right:1.5px solid;transform:rotate(-45deg);margin-right:.2rem}
+details[open] summary::before{transform:rotate(45deg)}
+details p,blockquote{margin-top:.4rem;font-size:.92rem}
+blockquote{padding:.85rem;margin:.77rem 0;background:var(--light);border-radius:.75rem;user-select:all}
+#why{margin-top:.7rem}
+#why summary{justify-content:center;color:var(--secondary)}
+#why[open] p{margin-top:.35rem}
+#settings .rows{margin-top:.65rem}
+#settings dd{font-size:.93rem}
+.item{margin-top:1.1rem;border-top:1px solid var(--line);width:100%;padding-top:1rem;font-weight:500}
+.plus{font-size:1.4rem;font-weight:400;line-height:1}
+#events{margin-top:1.2rem}
+.empty{font-size:1rem;color:var(--secondary);padding:1.4rem 0}
+.event{display:flex;align-items:baseline;border-top:1px solid var(--line);padding:.9rem 0;line-height:1.37;font-weight:500}
+.event small{display:block;font-weight:400;font-size:.86rem;color:var(--secondary);margin-top:.28rem}
+.event span{color:#384358;text-align:right;font-size:.93rem}
+@media(max-width:520px){dialog{padding:1.2rem 1.35rem 1.5rem}.bar h2{font-size:1.37rem}.event{flex-wrap:wrap}.rows>div{font-size:.94rem}}

@@ -1,0 +1,49 @@
+[Unit]
+Description=Creator Access connection only for %i
+ConditionPathExists=/etc/credstore.encrypted/creator-site-token
+Conflicts=creator-standby@%i.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=creator-access
+Group=creator-access
+WorkingDirectory=/opt/creator-access
+StateDirectory=creator-access
+StateDirectoryMode=0700
+UMask=0077
+LoadCredentialEncrypted=site-token:/etc/credstore.encrypted/creator-site-token
+ExecStart=/usr/bin/python3 -I -B -S /opt/creator-access/host_runner.py --state-dir /var/lib/creator-access link-only %i --task creator --live
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=20
+NoNewPrivileges=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelModules=yes
+SystemCallArchitectures=native
+RestrictSUIDSGID=yes
+ProtectControlGroups=yes
+PrivateMounts=yes
+SystemCallFilter=~@mount @reboot @swap @raw-io @obsolete @debug
+ReadWritePaths=/var/lib/creator-access
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+LimitCORE=0
+MemorySwapMax=0
+StandardInput=null
+
+[Install]
+WantedBy=multi-user.target
