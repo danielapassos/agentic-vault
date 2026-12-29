@@ -89,7 +89,7 @@ function showCard(c){
    put('ref','Preview');put('title','Try a one-time decision');put('task','Fictional request');
    put('note','These buttons only change this preview.');
    const done=word=>finish(word+' in preview','No real request, permission or sign-in.');
-   buttons('Allow once',()=>done('Allowed'),()=>done('Declined'));return;
+   buttons('Allow handoff once',()=>done('Allowed'),()=>done('Declined'));return;
  }
  if(c.kind==='sync'){
    put('title','Sync your devices?');put('task','Encrypted sync');
@@ -97,14 +97,14 @@ function showCard(c){
    inbox(HOME+'#sync','Open sync settings');size();return;
  }
  if(!validCard(c)){finish('No active card','Check the original request in Vault.');return}
- put('title',sites[c.platform]+(c.signal==='two_factor'?' verification':' sign-in'));
+ put('title',sites[c.platform]+(c.signal==='two_factor'?' verification handoff':' sign-in handoff'));
  put('task',jobs[c.task]);put('ref',c.reference);
  inbox(HOME+'#requests','Review in Vault');
  if(!expire(c.expires))return;
  if(!crypto.subtle||!(transport==='app'?cap.serverTools&&cap.openLinks:window.openai?.callTool&&window.openai?.openExternal)){
-   finish('Review in Vault','This client can’t link a card. Match the reference in your private inbox.');return;
+   finish('Review in Vault','You’ll sign in yourself. Match the reference in your private inbox.');return;
  }
- put('note','Choose the matching login privately. You’ll decide here. The agent gets no password or code.');
+ put('note','You’ll sign in yourself. Vault checks the account without filling the browser.');
  session=createCardSession(c,HOME,invoke);
  buttons('Choose login',async()=>{
    try{
@@ -134,8 +134,8 @@ async function check(){
    const until=await session.check();
    if(closed||!expire(until))return;
    ready=true;el('match').hidden=true;
-   put('note','Allow one private takeover for up to 10 minutes? Decide by '+new Date(until).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+'.');
-   buttons('Allow once',()=>decide('allow'),()=>decide('decline'));
+   put('note','You’ll complete sign-in. This allows one handoff for 10 minutes. Decide by '+new Date(until).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+'.');
+   buttons('Allow handoff once',()=>decide('allow'),()=>decide('decline'));
  }catch{
    if(closed)return;
    put('note','No active link. Finish choosing the login in Vault or decide there.');
@@ -148,7 +148,7 @@ async function decide(choice){
  try{
    const status=await session.decide(choice);
    if(closed)return;
-   if(status==='approved_once')finish('Allowed once','Ask this task to check its receipt. You’ll still sign in privately.');
+   if(status==='approved_once')finish('Handoff approved','Return to this task to finish sign-in. No password or code was sent.');
    else finish('Declined','This request is closed.');
  }catch{if(!closed)finish('Decision unconfirmed','Check the status in Vault. Don’t submit it again.')}
 }

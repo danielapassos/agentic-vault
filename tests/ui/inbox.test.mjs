@@ -105,7 +105,9 @@ test('an owner can approve a one-time handoff without creating an Agent access r
  await add(v,'instagram',secret,pass);await add(v,'tiktok',randomUUID());
  const r=await f.rpc('request_one_time_handoff',standard);
  await open(v);assert(!v.get('onceSelect').hidden);assert(v.get('reviewApp').hidden);
- assert.equal(v.get('allowHandoff').textContent,'Allow once');
+ assert.equal(v.get('allowHandoff').textContent,'Allow handoff once');
+ assert(!v.get('manualNotice').hidden);
+ assert.match(v.get('manualNotice').textContent,/sign in yourself.*won’t fill the browser/);
  assert(v.get('allowHandoff').disabled&&v.get('reviewMatch').disabled);
  const picker=v.get('onceEntry');assert.equal(picker.value,'');assert.equal(picker.options.length,2);
  assert(!picker.textContent.includes('tiktok'));assert(picker.textContent.includes('fictional@instagram.invalid'));
@@ -113,7 +115,7 @@ test('an owner can approve a one-time handoff without creating an Agent access r
  v.click('reviewMatch');assert(!v.get('allowHandoff').disabled);
  v.fill('onceEntry','');assert(!v.get('reviewMatch').checked&&v.get('allowHandoff').disabled);
  v.fill('onceEntry',picker.options[1].value);v.click('reviewMatch');v.click('allowHandoff');
- await v.until(()=>v.get('recentRows').textContent.includes('Approved once'));
+ await v.until(()=>v.get('recentRows').textContent.includes('Handoff approved'));
  assert.equal((await f.read(r.id)).status,'approved_once');
  assert.deepEqual(f.log.map(x=>x.op),['list','approveOnce','list']);
  for(const s of [pass,secret,'fictional@instagram.invalid'])assert(!JSON.stringify(f.log).includes(s));

@@ -72,7 +72,7 @@ function accessTab(activity){
 }
 function requestInstructions(r,permission){
   const allowed=[r.login?'login':'',r.code?'two_factor':''].filter(Boolean).join(' or ');
-  return ['For '+taskNames[r.task]+' only, I allow you to request my help through Creator Vault until '+new Date(r.expires).toISOString()+'.',
+  return ['For '+taskNames[r.task]+' only, I will sign in privately. Vault cannot autofill this tab. I allow you to request my help through Creator Vault until '+new Date(r.expires).toISOString()+'.',
     'Use only the existing session in a separately available, authorized browser. If unavailable, report unknown and stop. A read-only assignment cannot create a request. Before requesting help, check read_signin_review with id=connection_test. A ready result proves review-store read access only. Verify this task exposes exactly task, platform, signal and permission for request_signin_review. Stop on missing or unknown fields.',
     'Only for an explicit '+allowed+' prompt on '+siteNames[r.platform]+', use request_signin_review with task='+r.task+', platform='+r.platform+', signal set to the observed allowed value, and permission='+permission+'.',
     'If blocked, stop on that platform. Never retry without the permission field.',

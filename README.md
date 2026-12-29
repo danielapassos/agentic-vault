@@ -19,11 +19,17 @@ You can run your own copy on **ChatGPT Sites** with owner-only access, or on **C
 
 Each device encrypts your logins and authenticator keys locally. Only the encrypted snapshot and its sync metadata go to your private server. Your passphrase and unfinished drafts stay on your device.
 
-## Approve one sign-in
+## Sign in with a device password manager
 
-A connected agent asks in your conversation. In a supported [chat card](docs/chat-cards.md), choose the login privately in Vault, match the card and return to **Allow once** or **Decline**. You can also decide directly in **Agent requests**. No standing permission or vault sync is required.
+Open `/guide#secure-form`, choose a task and website, and copy the instruction into that private conversation. It asks for the browser’s secure form in the original session. If offered, check the domain and choose a saved login from a supported password manager. A remote desktop alone does not provide this form. [OpenAI browser sign-in](https://learn.chatgpt.com/docs/browser) describes supported options.
 
-In **Agent guide → Connect a task**, choose **Ask once in chat** to prepare a request for one website. [An earlier comment without a receipt](docs/operating-guide.md#sign-in-and-comments) stays frozen. A separate sign-in can proceed only if it cannot send or repeat that comment. Warnings still require owner review. Approving sign-in grants no posting rights.
+Creator Vault cannot autofill the current chat tab. For automatic sign-in, stop before requesting a handoff. The separate hosted companion never changes this browser.
+
+## Approve a manual handoff
+
+A connected agent asks in your conversation. In a supported [chat card](docs/chat-cards.md), choose the login privately in Vault, match the card and return to **Allow handoff once** or **Decline**. You can also decide directly in **Agent requests**. No standing permission or vault sync is required.
+
+In **Agent guide → Connect a task**, choose **Request a manual handoff** to prepare a request for one website. [An earlier comment without a receipt](docs/operating-guide.md#sign-in-and-comments) stays frozen. A separate sign-in can proceed only if it cannot send or repeat that comment. Warnings still require owner review. Approving sign-in grants no posting rights.
 
 A request can only offer a private takeover where the browser supports it. It cannot give the agent your passphrase, passwords or verification codes.
 

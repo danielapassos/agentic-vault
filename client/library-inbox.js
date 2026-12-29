@@ -3,10 +3,10 @@
 const taskNames={creator:'Creator engagement',trends:'Cloud Trends and Culture',signins:'Check creator sign-ins',threads_reader:'Collect and verify Threads posts'};
 const siteNames={instagram:'Instagram',threads:'Threads',tiktok:'TikTok'};
 const signals={login:'Sign-in',two_factor:'Two-factor verification'};
-const stateNames={approved_once:'Approved once',claimed:'Handoff claimed',pending:'Awaiting review',handoff:'Handoff allowed',declined:'Declined',prepared:'Approval prepared',cancelled:'Withdrawn',expired:'Expired',revoked:'Permission revoked'};
+const stateNames={approved_once:'Handoff approved',claimed:'Handoff claimed',pending:'Awaiting review',handoff:'Handoff allowed',declined:'Declined',prepared:'Approval prepared',cancelled:'Withdrawn',expired:'Expired',revoked:'Permission revoked'};
 const outcomes={
- approved_once:'Return to the original chat. The task can offer one private takeover within 10 minutes. You can withdraw until it claims the approval.',
- claimed:'The task claimed its one-time approval. This does not confirm a sign-in.',
+ approved_once:'Handoff approved. Return to the original chat to finish sign-in. You can withdraw before the task claims it.',
+ claimed:'The task claimed this handoff. Finish in the same tab. A handoff doesn’t confirm sign-in.',
  handoff:'Return to your original task. Use its private takeover if offered. Verify the website before signing in. This decision alone cannot sign you in.',
  declined:'No handoff was allowed. The task should leave this platform paused.',
  prepared:'An approval was prepared for a separate app. This receipt cannot confirm download or sign-in. Stop the paired app to cancel a pending grant.',
@@ -105,9 +105,10 @@ function showReview(r,launch=null){
   const pending=r.state==='pending',handoff=r.state==='handoff'||r.state==='approved_once';
   const once=!!(r.once&&pending);
   show('onceDetail',once);show('handoffDetail',!once);
-  text('allowHandoff',once?'Allow once':'Allow private handoff');
+  show('manualNotice',pending);
+  text('allowHandoff',once?'Allow handoff once':'Allow private handoff');
   message('inboxError');message('inboxStatus');
-  text('inboxTitle',pending?'Review request':stateNames[r.state]);
+  text('inboxTitle',pending?'Review handoff':stateNames[r.state]);
   show('reviewHome',false);show('reviewOne');
   text('requestScope',siteNames[r.platform]+', '+signals[r.signal]);
   text('requestLabel',taskNames[r.task]);text('requestRef',ref(r));
@@ -121,7 +122,7 @@ function showReview(r,launch=null){
   show('reviewUnlock',!!(pending&&revision&&!unlocked));
   message('pairAdvice',pending&&!known?(revision&&!unlocked?'Unlock to verify the saved login before approving.':'Open the vault with the exact saved login to approve this request.'):'');
   if(once){
-    text('inboxTitle','One-time sign-in');
+    text('inboxTitle','One-time handoff');
     const pick=$('onceEntry');
     pick.add(new Option('Select a login',''));
     for(const [id,item] of reviewAccounts)if(matchesReview(item,r)&&(r.signal!=='two_factor'||item.entry.hasCode))

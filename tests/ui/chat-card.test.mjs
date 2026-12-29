@@ -76,6 +76,7 @@ async function saved(t,f){
 }
 async function choose(t,f,ui){
  await ui.until(()=>ui.active('Choose login'));
+ assert.match(ui.get('note').textContent,/sign in yourself.*without filling/);
  ui.get('primary').click();assert.equal(ui.urls.length,0,'untrusted DOM clicks do not open a link');
  ui.press('primary');await ui.until(()=>ui.active('Check connection')&&ui.urls.length===1);
  return new URL(ui.urls[0]).hash;
@@ -102,9 +103,9 @@ test('MCP Apps card through locked Vault and back requires both matches and expl
  await owner.until(()=>owner.get('inboxStatus').textContent.includes('Nothing is approved'),'owner link');
  assert.equal(f.log.filter(x=>x.op==='linkCard').length,1);
  assert.equal((await f.read(r.id)).status,'pending');
- ui.resume();ui.resume();await ui.until(()=>ui.active('Allow once'),'ready for an owner decision');
+ ui.resume();ui.resume();await ui.until(()=>ui.active('Allow handoff once'),'ready for an owner decision');
  ui.get('primary').click();assert.equal(ui.log.length,1);assert.equal((await f.read(r.id)).status,'pending');
- ui.press('primary');await ui.until(()=>ui.get('title').textContent==='Allowed once','decision received');
+ ui.press('primary');await ui.until(()=>ui.get('title').textContent==='Handoff approved','decision received');
  assert.deepEqual(ui.log.map(x=>x[0]),['read_handoff_card','submit_handoff_choice']);
  assert.equal((await f.read(r.id)).status,'approved_once');
  assert.equal((await f.rpc('claim_one_time_handoff',{...standard,id:r.id})).status,'handoff');
@@ -134,7 +135,7 @@ test('a preview cannot create a real decision, including on repeated tool result
  const f=chatFixture(t),data=await f.invoke('preview_handoff_card');
  for(const action of ['primary','secondary']){
   const ui=await mount(t,f,data.structuredContent.card);
-  await ui.until(()=>ui.active('Allow once'));ui.press(action);
+  await ui.until(()=>ui.active('Allow handoff once'));ui.press(action);
   assert.match(ui.get('title').textContent,/in preview/);assert(ui.get('actions').hidden);
   ui.deliver();assert(ui.get('actions').hidden);assert.deepEqual(ui.log,[]);assert.deepEqual(ui.urls,[]);
  }
@@ -180,7 +181,7 @@ for(const drop of [false,true])test('legacy UI bridge supports decline'+(drop?' 
  assert.equal(ref,r.reference);
  const link=await f.inbox({op:'linkCard',id:r.id,...standard,binding:randomUUID().replaceAll('-',''),key,code,revision:null});
  assert.equal(link.status,200);
- ui.press('primary');await ui.until(()=>ui.active('Allow once'));
+ ui.press('primary');await ui.until(()=>ui.active('Allow handoff once'));
  ui.press('secondary');await ui.until(()=>ui.get('actions').hidden);
  assert.equal(ui.get('title').textContent,drop?'Decision unconfirmed':'Declined');
  assert.equal((await f.read(r.id)).status,'declined');

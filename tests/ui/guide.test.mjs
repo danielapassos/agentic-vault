@@ -101,3 +101,50 @@ test('Ask once prepares one scoped chat instruction without access, storage or a
  assert(!get('requestDirective').textContent.includes('request_one_time_handoff'));
  assert.equal(copies.length,7);
 });
+
+test('secure form mode only prepares an owner instruction and never falls back to requesting a handoff',async t=>{
+ const url='https://vault.example/guide#secure-form';
+ const html=await (await app.fetch(new Request(url,{headers:{'oai-authenticated-user-id':'fictional-owner'}}),{})).text();
+ const dom=new JSDOM(html,{url,runScripts:'outside-only'});
+ const w=dom.window,doc=w.document,get=id=>doc.getElementById(id),copies=[],network=[];
+ t.after(()=>w.close());
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async v=>copies.push(v)}});
+ w.fetch=async()=>{network.push('fetch');throw Error('no calls allowed')};
+ w.open=()=>{network.push('open')};
+ runInContext(doc.querySelector('script').textContent,dom.getInternalVMContext());
+ const choose=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new w.Event('change'))};
+ assert.equal(get('requestPermission').value,'device');
+ assert(get('secure-form')&&get('copyReviewDirective').hidden);
+ get('copyReviewDirective').click();
+ assert.equal(copies.length,0);
+ for(const task of ['creator','trends','threads_reader']){
+   choose('requestTask',task);
+   for(const site of task==='threads_reader'?['threads']:['instagram','threads','tiktok']){
+     choose('onceSite',site);
+     assert(!get('copyReviewDirective').hidden&&get('openPermissions').hidden);
+     get('copyReviewDirective').click();
+     const text=copies.at(-1);
+     assert(text.startsWith('For '+get('requestTask').selectedOptions[0].textContent+' on '+get('onceSite').selectedOptions[0].textContent+' only'));
+     for(const phrase of ['original authorized tab','read-only work','pending or spent handoff','replay risk',
+       'supported private sign-in form','If unavailable, tell me and stop','No Vault request, manual takeover',
+       'Never enter or ask for credentials','No posting or retries','return control'])assert(text.includes(phrase),phrase);
+     assert.doesNotMatch(text,/request_one_time_handoff|claim_one_time_handoff|start_hosted_check|https?:|[a-f0-9]{32}/);
+   }
+ }
+ assert.equal(copies.length,7);
+ get('onceSite').value='tiktok';
+ get('copyReviewDirective').click();
+ assert.equal(copies.length,7);
+ choose('requestTask','creator');choose('onceSite','tiktok');
+ get('requestDirective').textContent='wrong instructions';get('copyReviewDirective').click();
+ assert.equal(copies.length,7);
+ choose('requestPermission','once');get('copyReviewDirective').click();
+ assert.match(copies.at(-1),/manual handoff request.*I will sign in myself/);
+ choose('requestTask','signins');choose('requestPermission','device');
+ assert(get('requestPermission').disabled);
+ assert.equal(get('requestPermission').value,'check');
+ assert(!get('requestDirective').textContent.includes('offer the form'));
+ assert.equal(copies.length,8);
+ assert.equal(w.localStorage.length+w.sessionStorage.length,0);
+ assert.deepEqual(network,[]);
+});

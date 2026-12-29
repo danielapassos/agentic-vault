@@ -1,7 +1,7 @@
 <dialog id="inbox" aria-labelledby="inboxTitle">
   <div class="bar"><h2 id="inboxTitle">Agent requests</h2><button type="button" data-close aria-label="Close requests"><!--i:close--></button></div>
   <section id="reviewHome">
-    <p class="small">When an agent needs help signing in, you can review its request here. Your logins stay private.</p>
+    <p class="small">A handoff lets you finish sign-in in the original chat. Vault can’t autofill that tab.</p>
     <div class="reviewBlank" id="reviewBlank" hidden>
       <!--i:inbox--><h3>No pending requests</h3>
       <button id="inboxAdd" class="primary" type="button"><!--i:plus-->Add password</button>
@@ -16,6 +16,7 @@
   </section>
   <section id="reviewOne" hidden>
     <p id="requestScope"></p>
+    <p class="small" id="manualNotice" hidden>You’ll sign in yourself. Selecting a login checks the account. It won’t fill the browser.</p>
     <div class="rows">
       <div class="row"><div><span class="caption">Task label</span><span id="requestLabel"></span></div></div>
       <div class="row"><div><span class="caption">Saved login</span><bdi id="requestAccount"></bdi></div></div>
@@ -28,7 +29,7 @@
       <p id="pairAdvice" class="small" hidden></p>
       <label id="onceSelect" class="timeChoice" hidden>Choose a saved login<select id="onceEntry"></select><!--i:down--></label>
       <button class="text" id="reviewUnlock" type="button" hidden>Unlock vault</button>
-      <label class="check"><input type="checkbox" id="reviewMatch">I recognize this login, task and reference</label>
+      <label class="check"><input type="checkbox" id="reviewMatch">I recognize the account, task and reference</label>
       <section id="cardReview" hidden>
         <p class="small">Match this code on the card you opened. Never use a code from a message.</p>
         <strong id="chatCode"></strong>
@@ -40,7 +41,7 @@
       <p id="chatStatus" class="small" role="status" hidden></p>
       <button class="primary wide" id="allowHandoff" type="button" disabled>Allow private handoff</button>
       <p class="small" id="handoffDetail">Return to the original task to sign in privately. This allows it to ask for takeover for up to 10 minutes. No password or code is shared.</p>
-      <p class="small" id="onceDetail" hidden>One takeover in the original chat within 10 minutes. You sign in privately. The task receives no password or code.</p>
+      <p class="small" id="onceDetail" hidden>Valid once for 10 minutes. Your password and code stay private.</p>
       <details id="reviewApp">
         <summary>Use Creator Access instead</summary>
         <p class="small">For a separate Agents API session. Pair this login once with your own trusted app. Verification codes stay in the vault. The original ChatGPT tab stays paused.</p>

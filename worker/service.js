@@ -86,7 +86,7 @@ async function handle(request,env){
  const verdict=(status,id,fail=false)=>answer({content:[{type:'text',text:JSON.stringify({simulation:true,status,...(id?{id}:{})})}],...(fail?{isError:true}:{})});
  if(mcp){
   if(b.jsonrpc!=='2.0'||typeof b.method!=='string')return rpcError(-32600,'Invalid request');
-  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.11.1'};
+  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.12.0'};
   if(b.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities,serverInfo});
   if(b.method==='initialize'){
     const protocolVersion=b.params?.protocolVersion==='2025-11-25'?'2025-11-25':'2025-06-18';

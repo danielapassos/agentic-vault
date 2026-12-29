@@ -88,3 +88,46 @@ test('guide surfaces distinguish a frozen comment from a replayable action and k
  assert.match(await page('requests'),/Ask once in this chat without requiring Add permission/);
  assert.equal(count(f,'owner_prompts'),0);
 });
+
+test('current-browser autofill is unavailable even with a ready store and a matching handoff',async t=>{
+ const f=reviewFixture(t);
+ const state={vaultAutofill:false,ownerHandoffOnly:true,secureForm:'unverified',hostedSession:'separate'};
+ const pre=await f.read('connection_test');
+ assert.deepEqual(pre.currentBrowser,state);
+ assert.match(pre.next,/stop before creating any handoff or hosted run/i);
+ for(const site of ['instagram','threads','tiktok']){
+   for(const signal of ['login','two_factor']){
+     const advice=await warning(f,signal,site);
+     assert.deepEqual(advice.currentBrowser,state);
+     assert.match(advice.scope,/No action or approval was performed/);
+     assert.match(advice.steps.join(' '),/Vault cannot (auto)?fill/);
+   }
+   const hold=await warning(f,'device_review',site);
+   assert.equal(hold.currentBrowser,undefined);
+   assert.match(hold.steps.join(' '),/Never dismiss/);
+ }
+ const scope={task:'creator',platform:'tiktok',signal:'login'};
+ for(const forbidden of [{autofill:true},{method:'device'},{signal:'automatic'},{password:'fictional'}]){
+   assert((await f.rpc(ask,{...scope,...forbidden})).failed);
+ }
+ assert.equal(count(f,'owner_prompts'),0);
+ const r=await f.rpc(ask,scope);
+ assert.equal(r.status,'pending');
+ assert.match(r.next,/owner will sign in/);
+ assert.equal((await f.inbox({op:'approveOnce',...scope,id:r.id,binding:randomBytes(16).toString('hex')})).status,200);
+ const approved=await f.read(r.id);
+ assert.match(approved.next,/no credentials filled/);
+ const claimed=await f.rpc(claim,{...scope,id:r.id});
+ assert.equal(claimed.status,'handoff');
+ assert.match(claimed.next,/Vault cannot autofill this tab/);
+ const spent=await f.read(r.id);
+ assert.equal(spent.status,'claimed');assert.match(spent.next,/Do not repeat/);
+ for(const out of [r,approved,claimed,spent]){
+   assert.equal(out.credentialAccess,false);
+   assert.equal(out.signInVerified,false);
+   assert.equal(out.runCreated,false);
+ }
+ assert.deepEqual(await f.read('connection_test'),pre);
+ assert.equal(count(f,'owner_prompts'),1);
+ for(const table of ['agent_permissions','signin_reviews','standby_checks','linked_hosts','vault_copies'])assert.equal(count(f,table),0,table);
+});

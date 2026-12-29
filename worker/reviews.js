@@ -9,7 +9,7 @@ const reviewSites=['instagram','threads','tiktok'];
 const reviewSignals=['login','two_factor'];
 const reviewTools=[
  {name:'request_signin_review',
-  description:'Only with explicit permission from the owner in the original task. Send its request-only permission reference and exact task, platform and observed login or two_factor signal. Never use for status-only tasks, warnings, holds or unknown prompts. Never guess a reference. On pending, show the owner the short review reference and inbox link once. This tool requests owner review only. It cannot sign in, verify sign-in or return account credentials.',
+  description:'Manual owner review only. Never request this for browser autofill. Only with explicit permission from the owner in the original task. Send its request-only permission reference and exact task, platform and observed login or two_factor signal. Never use for status-only tasks, warnings, holds or unknown prompts. Never guess a reference. On pending, show the owner the short review reference and inbox link once. This tool requests owner review only. It cannot sign in, verify sign-in or return account credentials.',
   inputSchema:{type:'object',properties:{task:{type:'string',enum:reviewTasks},platform:{type:'string',enum:reviewSites},signal:{type:'string',enum:reviewSignals},permission:{type:'string',pattern:'^[0-9a-f]{32}$',description:'Request-only reference from the owner’s private task instructions. Never use a password, token or verification code.'}},required:['task','platform','signal','permission'],additionalProperties:false},
   annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
  {name:'read_signin_review',
@@ -27,7 +27,7 @@ const reviewStatus=(r,now)=>{
  return r.end<=now?'expired':r.state;
 };
 const reviewInstructions={
- pending:'Show the short reference and inbox link once. Only the owner should open the inbox. Pause this platform.',
+ pending:'Explain that the owner completes sign-in. Vault cannot autofill the current browser. Show the short reference and inbox link once. Only the owner should open the inbox. Pause this platform.',
  handoff:'Recheck the original request immediately before offering owner takeover. Require a current handoff and a supported, authorized browser in the original session. Verify visible controls after the owner returns.',
  declined:'The owner declined. Do not repeat the request.',
  cancelled:'The handoff was withdrawn. Leave this platform paused.',
@@ -66,12 +66,13 @@ async function handleReviewTool(db,uid,name,args,answer){
      const tool=reviewTools.find(t=>t.name==='request_signin_review');
      return answer(JSON.stringify({status:'ready',reviewStore:'available',credentialAccess:false,
        signInVerified:false,writePermissionVerified:false,requestCreated:false,
+       currentBrowser:browserSignIn,
        statusReceipt:{tool:'read_signin_review',field:'id',readOnly:true,maxHours:24},hostLink:{store:'available',protocol:'creator-link/v1'},
        hostManagement:{read:'read_signin_review',prepare:linkTools[0].inputSchema.required,stop:standbySchema.required,
           tools:linkTools.map(t=>t.name),privateShell:false},
        hosted:{store:'available',requiredFields:standbySchema.required,tools:standbyTools.map(t=>t.name),hostVerified:false,runCreated:false},
        requestTool:tool.name,requiredFields:tool.inputSchema.required,hostSchemaVerified:false,
-       next:'Ready confirms only review-store read access here. Host availability, permissions, browser authentication and account identity remain unverified. Confirm the request tool in this task exposes task, platform, signal and permission without calling it. Report read access separately. Missing permission means incompatible. Hidden fields mean unverified. Stop in either case.'}));
+       next:'Ready confirms only review-store read access here. Host availability, permissions, browser authentication and account identity remain unverified. Confirm the request tool in this task exposes task, platform, signal and permission without calling it. Report read access separately. Missing permission means incompatible. Hidden fields mean unverified. Stop in either case. Vault cannot autofill this browser. For automatic sign-in, stop before creating any handoff or hosted run.'}));
    }
    if(!exact(args,['id'])||!validId(args.id))return answer('Use only the original review ID or connection_test.',true);
    const row=await query(reviewSelect+'WHERE r.id=? AND r.owner=? AND r.created>?',args.id,owner,Date.now()-retainWindow).first();

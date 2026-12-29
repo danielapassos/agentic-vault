@@ -94,6 +94,7 @@ test('connection test needs an authenticated caller, requires the review schema 
  await f.setup();const before=await f.list();
  const status=await f.read('connection_test');
  assert.deepEqual(status,{status:'ready',reviewStore:'available',credentialAccess:false,signInVerified:false,
+   currentBrowser:{vaultAutofill:false,ownerHandoffOnly:true,secureForm:'unverified',hostedSession:'separate'},
    statusReceipt:{tool:'read_signin_review',field:'id',readOnly:true,maxHours:24},hostLink:{store:'available',protocol:'creator-link/v1'},
    hostManagement:{read:'read_signin_review',prepare:['task','platform','preparation'],stop:['task','platform','run','trigger'],tools:['prepare_host_pairing','stop_hosted_check'],privateShell:false},
    hosted:{store:'available',requiredFields:['task','platform','run','trigger'],tools:['start_hosted_check','read_hosted_check'],hostVerified:false,runCreated:false},
