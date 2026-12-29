@@ -19,7 +19,9 @@
       <button id="revokeAll" type="button" class="danger wide" hidden>Revoke all permissions</button>
     </section>
     <section id="hostedPanel" hidden>
-      <p class="small">Each check uses a separate OpenAI browser. Your ChatGPT tabs stay as they are.</p>
+      <p class="small">Use a saved login in a separate OpenAI browser. Your ChatGPT tabs stay as they are.</p>
+      <p class="small" id="requestAvailability" hidden></p>
+      <div id="hostedRequests" aria-live="polite"></div>
       <div id="linkedDevices" aria-live="polite"></div>
       <p id="linkPending" class="small" role="status" hidden></p>
       <div id="hostedActive"></div>
@@ -42,7 +44,7 @@
         <p class="small">Paste this read-only check into the intended private task. It checks review-store access and compares tool fields. The host, permissions and browser sign-in remain unverified.</p>
         <button type="button" id="connectionCopy" class="text"><!--i:copy-->Copy connection check</button>
       </details>
-      <div class="accessLinks"><a href="/guide#linux">Linux setup</a><a href="/guide#host-access">Task access</a><a href="/creator-access.zip" download>Creator Access ↓</a></div>
+      <div class="accessLinks"><a href="/guide#saved-login">Ask from chat</a><a href="/guide#linux">Linux setup</a><a href="/guide#host-access">Task access</a><a href="/creator-access.zip" download>Creator Access ↓</a></div>
     </section>
     <section id="eventPanel" hidden>
       <p class="small">Up to 80 events from the last 30 days. An approval doesn’t confirm a successful sign-in.</p>
@@ -79,19 +81,31 @@
       <p class="small" id="hostedHint">Copy this from your trusted host. Never use a fingerprint sent by an agent or a website.</p>
       <section id="hostedOptions" hidden>
         <p class="small" id="hostedMatch"></p>
-        <label class="timeChoice">Start<select id="hostedStart">
+        <div id="hostedInvite" hidden>
+          <strong id="hostedReference"></strong>
+          <p class="small">Match this reference in the chat. The sender supplied the task name. Only continue if this is the separate sign-in you requested.</p>
+          <label class="check"><input id="hostedShare" type="checkbox">I matched this request. Share this result and time with whoever holds its private receipt for up to 15 minutes.</label>
+        </div>
+        <label class="timeChoice" id="hostedStartLabel">Start<select id="hostedStart">
           <option value="task">Once, when this task asks</option>
-          <option value="now">Now, without a task</option>
+          <option value="now">Now, after I approve</option>
         </select><!--i:down--></label>
         <label class="timeChoice">Expires in<select id="hostedDuration">
           <option value="15">15 minutes</option><option value="60">1 hour</option><option value="480">8 hours</option>
         </select><!--i:down--></label>
         <p class="small" id="hostedLimit"></p>
+        <div id="hostedVerification" hidden>
+          <label class="timeChoice">If an authenticator is required<select id="hostedCodeMode">
+            <option value="">Pause for review</option>
+            <option value="saved" id="hostedSaved">Use one saved code</option>
+            <option value="manual">Ask me in Vault</option>
+          </select><!--i:down--></label>
+        </div>
         <div id="hostedSeed" hidden>
           <label class="check"><input id="hostedCode" type="checkbox">Include authenticator key</label>
           <p class="small">This gives the trusted host a reusable key that can generate future codes. Only include it if you control the host.</p>
         </div>
-        <p id="hostedManual" class="small">If verification is needed, the host will pause for you.</p>
+        <p id="hostedManual" class="small">The host will pause for verification.</p>
         <label class="check" id="stopChoice"><input id="hostedStop" type="checkbox">Let this task stop this check if I ask</label>
         <label class="check"><input id="hostedConsent" type="checkbox">Allow one sign-in with this login and accept API charges.</label>
       </section>

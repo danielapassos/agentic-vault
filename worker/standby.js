@@ -33,9 +33,10 @@ function standbySweep(query,now,host=null){
 }
 async function standbyDashboard(query,owner,now){
  for(const step of standbySweep(query,now))await step.run();
- const rows=await query("SELECT run,grant_id AS permission,task,platform,armed,expires,started,finished,state,result,code,seen,allow_stop AS allowStop,"+
+ const rows=await query("SELECT run,grant_id AS permission,task,platform,armed,expires,started,finished,state,result,code,code_mode AS codeMode,seen,allow_stop AS allowStop,"+
+   "CASE WHEN report_end>? AND report_nonce=request_ref THEN 1 ELSE 0 END AS requestStatus,"+
    "(trigger_hash IS NOT NULL) AS byTask,CASE WHEN report_end>? THEN report_nonce END AS reportNonce,CASE WHEN report_end>? THEN report_end END AS reportEnd "+
-   "FROM standby_checks WHERE owner=? AND armed>? ORDER BY (state IN ('armed','queued','running')) DESC,armed DESC,run LIMIT 80",now,now,owner,now-historyWindow).all();
+   "FROM standby_checks WHERE owner=? AND armed>? ORDER BY (state IN ('armed','queued','running')) DESC,armed DESC,run LIMIT 80",now,now,now,owner,now-historyWindow).all();
  return rows.results;
 }
 function looksSealed(s){
@@ -48,8 +49,8 @@ function looksSealed(s){
 async function standbyOwner(db,query,owner,b,now,changed){
  if(b.op==='standbyStop'){
    if(!exact(b,['op','run'])||!validId(b.run))return wrongShape();
-   const row=await query("UPDATE standby_checks SET ticket=NULL,lease=NULL,finished=?,state='cancelled' WHERE owner=? AND run=? AND state IN "+activeStates,now,owner,b.run).run();
-   return row.meta.changes===1?json({stopped:true}):changed();
+   const row=await query("UPDATE standby_checks SET ticket=NULL,lease=NULL,finished=?,state='cancelled' WHERE owner=? AND run=? AND state IN "+activeStates+" RETURNING run",now,owner,b.run).first();
+   return row?.run===b.run?json({stopped:true}):changed();
  }
  const keys=['op','host','binding','id'];
  const arm=b.op==='standbyArm';
@@ -62,6 +63,17 @@ async function standbyOwner(db,query,owner,b,now,changed){
  if(linked){
    if(!validId(b.device))return wrongShape();
    keys.push('device');
+ }
+ const privateCode=arm&&Object.hasOwn(b,'codeMode');
+ if(privateCode){
+   if(!['manual','saved'].includes(b.codeMode)||b.code!==true||b.expires>now+900000)return wrongShape();
+   keys.push('codeMode');
+ }
+ const fromRequest=arm&&Object.hasOwn(b,'request');
+ if(fromRequest){
+   if(!linked||!validId(b.request)||b.immediate!==true||b.shareStatus!==true||b.expires>now+hostedRequestTtl||
+      (b.code&&!privateCode))return wrongShape();
+   keys.push('request','shareStatus');
  }
  if(arm)keys.push('run','expires','ticket','code','immediate','acceptCost');
  if(!exact(b,keys)||!hostId(b.host)||!validId(b.binding)||!validId(b.id))return wrongShape();
@@ -79,14 +91,27 @@ async function standbyOwner(db,query,owner,b,now,changed){
  }
  if(!validId(b.run)||!Number.isSafeInteger(b.expires)||b.expires<=now||b.expires>now+8*hourMs||
     !looksSealed(b.ticket)||typeof b.code!=='boolean'||typeof b.immediate!=='boolean'||b.acceptCost!==true)return wrongShape();
+ // A v2 recipient cannot receive the reusable key. Legacy recipients cannot
+ // opt into the separate one-code protocol.
+ const format=b.code?" AND json_extract(descriptor,'$.format')=?":"";
+ const expected=b.code?[privateCode?'creator-standby/v2':'creator-standby/v1']:[];
+ // Bind this decision atomically to the original owner's pending invitation.
+ // The opaque chat receipt becomes a short read-only report, never a trigger.
+ const share=fromRequest?",request_ref=?,report_nonce=?,report_end=?,report_hash=(SELECT receipt_hash FROM hosted_requests WHERE id=? AND owner=?)":"";
+ const shareValues=fromRequest?[b.request,b.request,b.expires,b.request,owner]:[];
+ const invitation=fromRequest?" AND EXISTS (SELECT 1 FROM hosted_requests i JOIN agent_permissions p ON p.id=? AND p.owner=i.owner "+
+   "JOIN linked_hosts l ON l.device=? AND l.owner=i.owner WHERE i.id=? AND i.owner=? AND i.task=standby_checks.task "+
+   "AND i.platform=standby_checks.platform AND i.state='pending' AND i.expires>? AND p.created<=i.created AND l.linked<=i.created "+
+   "AND "+hostedConflict('i.platform')+")":"";
+ const invitationArgs=fromRequest?[b.id,b.device,b.request,owner,now,owner,owner,now,owner,now,now-handoffWindow]:[];
  const trigger=b.immediate?null:await hash(await standbyRef(b.binding,b.id,b.run));
  const state=b.immediate?'queued':'armed';
  const [,,update]=await db.batch([...standbySweep(query,now),
-   query("UPDATE standby_checks SET descriptor=NULL,owner=?,grant_id=?,run=?,trigger_hash=?,code=?,armed=?,expires=?,ticket=?,state=?,linked_device=?,allow_stop=? WHERE "+
-    scope+connected+" AND allow_code>=? AND NOT EXISTS (SELECT 1 FROM standby_checks s WHERE s.owner=? AND s.grant_id=? AND s.state IN "+activeStates+")",
-    owner,b.id,b.run,trigger,+b.code,now,b.expires,b.ticket,state,linked?b.device:null,b.allowStop===true?1:0,...fields,b.expires,+b.code,...live,+b.code,owner,b.id)
+   query("UPDATE standby_checks SET descriptor=NULL,owner=?,grant_id=?,run=?,trigger_hash=?,code=?,code_mode=?,armed=?,expires=?,ticket=?,state=?,linked_device=?,allow_stop=?"+share+" WHERE "+
+    scope+connected+format+invitation+" AND allow_code>=? AND NOT EXISTS (SELECT 1 FROM standby_checks s WHERE s.owner=? AND s.grant_id=? AND s.state IN "+activeStates+") RETURNING run",
+    owner,b.id,b.run,trigger,+b.code,privateCode?b.codeMode:null,now,b.expires,b.ticket,state,linked?b.device:null,b.allowStop===true?1:0,...shareValues,...fields,b.expires,+b.code,...live,...expected,...invitationArgs,+b.code,owner,b.id)
  ]);
- return update.meta.changes===1?json({run:b.run,state}):changed();
+ return update.results?.length===1&&update.results[0].run===b.run?json({run:b.run,state}):changed();
 }
 async function handleStandbyTool(db,uid,name,args,answer){
  if(!exact(args,standbySchema.required)||!validId(args.run)||!validId(args.trigger)||
@@ -99,24 +124,25 @@ async function handleStandbyTool(db,uid,name,args,answer){
  if(name==='start_hosted_check')await query("UPDATE standby_checks SET state='queued' WHERE state='armed' AND "+where+" AND "+usableHost,...params,now,now-hostSilence).run();
  if(name==='stop_hosted_check'){
    const stopped=await query("UPDATE standby_checks SET ticket=NULL,lease=NULL,finished=?,state='cancelled' "+
-     "WHERE state IN "+activeStates+" AND allow_stop=1 AND "+where+" AND "+usableHost,now,...params,now,now-hostSilence).run();
-   return answer(JSON.stringify({status:stopped.meta.changes===1?'cancelled':'unconfirmed',credentialAccess:false,signInVerified:false,
+     "WHERE state IN "+activeStates+" AND allow_stop=1 AND "+where+" AND "+usableHost+" RETURNING run",now,...params,now,now-hostSilence).first();
+   return answer(JSON.stringify({status:stopped?.run===args.run?'cancelled':'unconfirmed',credentialAccess:false,signInVerified:false,
      next:'Read the original run once. A submitted sign-in cannot be undone. Never retry or send another command.'}));
  }
- const row=await query("SELECT state,result,expires,seen,"+currentGrant+" AS allowed FROM standby_checks WHERE "+where,...params).first();
+ const row=await query("SELECT state,result,expires,seen,"+currentGrant+" AS allowed"+promptStatusColumns+" FROM standby_checks WHERE "+where,...params).first();
  const status=effectiveRunState(row,now);
  const next=({armed:'Start only once with explicit owner authorization for this exact run and explicit acceptance of API cost. The separate Agents API browser may submit credentials and incur charges.',
     queued:'Read this same check later. Do not start it again.',running:'Read this same check later. Do not start it again.',
     done:'Report this outcome for the separate hosted browser only. Do not retry or infer account identity.'
   })[status]||'Stop. Leave this platform paused and review with the owner.';
- return answer(JSON.stringify({status,result:status==='done'?row.result:null,browser:'separate_agents_api',credentialAccess:false,signInVerified:false,next}));
+ return answer(JSON.stringify({status,result:status==='done'?row.result:null,browser:'separate_agents_api',credentialAccess:false,signInVerified:false,next,...privatePromptHint(row,status,now)}));
 }
 async function registerStandby(query,b,now,digest){
  if(!exact(b,['op','host','proof','descriptor'])||typeof b.descriptor!=='string'||b.descriptor.length>2200||
     (await shaHex(b.descriptor)).slice(0,24)!==b.host)return wrongShape();
  let d;
  try{d=JSON.parse(b.descriptor)}catch{return wrongShape()}
- if(!exact(d,['format','origin','task','expires','challenge','public_key','allow_code'])||d.format!=='creator-standby/v1'||
+ if(!exact(d,['format','origin','task','expires','challenge','public_key','allow_code'])||
+    !(d.format==='creator-standby/v1'||(d.format==='creator-standby/v2'&&d.allow_code===true))||
     !reviewTasks.includes(d.task)||!Number.isSafeInteger(d.expires)||d.expires*1000<=now||d.expires*1000>now+910000||
     d.challenge!==digest||typeof d.allow_code!=='boolean'||typeof d.public_key!=='string'||!/^[A-Za-z0-9+/]{540,850}={0,2}$/.test(d.public_key))return wrongShape();
  const platform=reviewSites.find(p=>['https://'+p+'.com','https://www.'+p+'.com'].includes(d.origin));
@@ -139,13 +165,14 @@ async function handleStandbyHost(request,url,db){
  try{const raw=await request.text();if(raw.length>4096)return wrongShape();b=JSON.parse(raw)}catch{return wrongShape()}
  if(b?.op==='ready'&&exact(b,['op'])){
    // Only check the deployed schema. No record selection, writes or login.
-   await db.prepare('SELECT run,host,trigger_hash,lease FROM standby_checks WHERE host=? AND 0').bind('ready').first();
+   await db.prepare('SELECT run,host,trigger_hash,lease,code_mode,prompt_id,prompt_end,prompt_packet,answer_packet FROM standby_checks WHERE host=? AND 0').bind('ready').first();
    return json({protocol:'creator-standby/v1',store:'available',runCreated:false});
  }
  if(b?.op==='presence'||b?.op==='probe')return hostPresence(db,(sql,...args)=>db.prepare(sql).bind(...args),b,Date.now());
  if(!hostId(b?.host)||!secretId(b.proof))return wrongShape();
  const digest=await shaHex(b.proof),query=(sql,...args)=>db.prepare(sql).bind(...args),now=Date.now();
  if(b.op==='register')return registerStandby(query,b,now,digest);
+ if(b.op==='askCode'||b.op==='takeCode')return hostCodeExchange(db,query,b,now,digest);
  const keys=['op','host','proof'],match="host=? AND proof_hash=?",values=[b.host,digest];
  if(b.op==='close'&&exact(b,keys)){
    await db.batch([query("DELETE FROM standby_checks WHERE "+match+" AND state='waiting'",...values),
@@ -171,7 +198,7 @@ async function handleStandbyHost(request,url,db){
  const finish=b.op==='finish';
  if(!exact(b,[...keys,'run','lease',...(finish?['result']:[])])||(finish&&!standbyResults.includes(b.result)))return wrongShape();
  const row=await query("UPDATE standby_checks SET seen=?"+(finish?",state='done',lease=NULL,finished=?,result=?":"")+
-   " WHERE "+match+" AND run=? AND lease=? AND state='running' AND "+usableHost,
-   now,...(finish?[now,b.result]:[]),...values,b.run,b.lease,now,now-hostSilence).run();
- return row.meta.changes===1?json(finish?{finished:true}:{authorized:true}):unavailable();
+   " WHERE "+match+" AND run=? AND lease=? AND state='running' AND "+usableHost+" RETURNING run",
+   now,...(finish?[now,b.result]:[]),...values,b.run,b.lease,now,now-hostSilence).first();
+ return row?.run===b.run?json(finish?{finished:true}:{authorized:true}):unavailable();
 }

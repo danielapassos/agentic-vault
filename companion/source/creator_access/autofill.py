@@ -322,7 +322,7 @@ def field_kind(f):
     raise Stop("Unrecognized authentication method. Leave this step for the owner.")
 
 
-def prepare_response(grant, req):
+def prepare_response(grant, req, *, private_code=None):
     if (
         not isinstance(req, dict)
         or req.get("type") != "browser_authentication"
@@ -367,14 +367,15 @@ def prepare_response(grant, req):
         if (
             set(values) != {"totp"}
             or not {"username", "password"} <= grant.done
-            or not grant.setup
+            or (not grant.setup and private_code is None)
+            or (bool(grant.setup) and private_code is not None)
             or OTHER_METHOD.search(reason)
             or time.monotonic() - grant.last_submit > 120
         ):
             raise Stop("Owner verification required.")
-        if len(grant.setup) < 16:
+        if private_code is None and len(grant.setup) < 16:
             raise Stop("Authenticator enrollment requires attended verification.")
-        if time.time() % 30 >= 24:
+        if private_code is None and time.time() % 30 >= 24:
             return None, set()
     if "password" in values and "username" not in values and "username" not in grant.done:
         raise Stop("Cannot confirm which account is active. Owner review required.")
@@ -385,6 +386,8 @@ def prepare_response(grant, req):
                 raise Stop("Email field does not match the selected login type.")
         elif kind == "password":
             v = grant.password
+        elif private_code is not None:
+            v = private_code()
         else:
             v = TOTP(grant.setup, 6, SHA1(), 30).generate(int(time.time())).decode("ascii")
         reply["fields"].append({"field_id": f["id"], "value": v})
@@ -415,13 +418,37 @@ def action_for(browser, site, grant):
     return a
 
 
-def fill_once(browser, site, grant, *, guard=None):
+def fill_once(browser, site, grant, *, guard=None, exchange=None):
     """Check fresh server state twice. Reserve before sending, never replay."""
     if len(grant.used) >= MAX_STEPS:
         raise Stop("One sign-in limit reached.")
     a = action_for(browser, site, grant)
     slot = int(time.time()) // 30
-    reply, kinds = prepare_response(grant, a.get("request"))
+    code_end = None
+
+    def checked():
+        if guard is None or time.monotonic() - grant.last_submit > 120:
+            raise Stop("Verification no longer available.")
+        guard()
+        if action_for(browser, site, grant) != a:
+            raise Stop("Private verification request changed.")
+
+    def private_code():
+        nonlocal slot, code_end
+        # Reached only for one recognized authenticator field, after a username
+        # and password. A new field, turn, session or grant voids the answer.
+        value, slot, code_end = exchange(
+            checked, lambda: min(
+                119 - (time.monotonic() - grant.last_submit),
+                grant.lifetime - (time.monotonic() - grant.mono),
+            )
+        )
+        checked()
+        return value
+
+    reply, kinds = prepare_response(
+        grant, a.get("request"), private_code=private_code if exchange is not None else None
+    )
     if reply is None:
         return "wait"
     try:
@@ -433,6 +460,10 @@ def fill_once(browser, site, grant, *, guard=None):
         grant.valid()
         if "totp" in kinds:
             now = time.time()
+            if code_end is not None and (
+                now * 1000 >= code_end or int(now) // 30 != slot or now % 30 >= 24
+            ):
+                raise Stop("The verification window closed. No retry.")
             if int(now) // 30 != slot or now % 30 >= 24:
                 return "wait"
             if time.monotonic() - grant.last_submit > 120:
@@ -472,7 +503,7 @@ def fill_once(browser, site, grant, *, guard=None):
         reply.clear()
 
 
-def drive(browser, site, grant, *, wait=None, guard=None):
+def drive(browser, site, grant, *, wait=None, guard=None, exchange=None):
     """Complete at most one pending explicit sign-in turn on a pinned session."""
     try:
         wait = wait or time.sleep
@@ -489,9 +520,9 @@ def drive(browser, site, grant, *, wait=None, guard=None):
                 continue
             if state not in {"login", "verification"}:
                 return state
-            if guard is not None and state == "verification" and not grant.setup:
+            if guard is not None and state == "verification" and not grant.setup and exchange is None:
                 return "verification"
-            result = fill_once(browser, site, grant, guard=guard)
+            result = fill_once(browser, site, grant, guard=guard, exchange=exchange)
             wait(1 if result == "wait" else 2)
         return browser.state.record(site, "unknown")
     finally:

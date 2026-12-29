@@ -29,6 +29,7 @@ from .autofill import (
     open_packet,
     setup_material,
 )
+from .private_code import OneCode
 from .state import SITES, Stop
 
 SITE_URL = "https://vault.example.invalid/api/standby-host"
@@ -144,27 +145,31 @@ class Recipient:
     allow_code: bool
     started: float
     baseline: str | None
+    owner_code: bool = False
+    channel: OneCode | None = None
 
     @classmethod
-    def new(cls, site, origin, task, sid, env, baseline, allow_code):
+    def new(cls, site, origin, task, sid, env, baseline, allow_code, *, owner_code=False):
         if (
             origin not in SITES.get(site, ())
             or task not in TASKS
             or (task == "threads_reader" and site != "threads")
             or type(allow_code) is not bool
+            or type(owner_code) is not bool
+            or (owner_code and allow_code)
         ):
             raise Stop("Choose one supported task, exact origin and platform.")
         proof = secrets.token_hex(32)
         pair = Pairing.start(origin, sid, env)
         descriptor = json.loads(pair.raw)
         descriptor.update(
-            format="creator-standby/v1",
+            format="creator-standby/v2" if owner_code else "creator-standby/v1",
             task=task,
             challenge=digest(proof.encode("ascii")),
-            allow_code=allow_code,
+            allow_code=allow_code or owner_code,
         )
         pair.raw = json.dumps(descriptor, separators=(",", ":")).encode("ascii")
-        return cls(pair, task, proof, allow_code, time.time(), baseline)
+        return cls(pair, task, proof, allow_code, time.time(), baseline, owner_code)
 
     @property
     def host(self):
@@ -173,6 +178,9 @@ class Recipient:
     def close(self):
         self.pair.key = None
         self.proof = ""
+        if self.channel:
+            self.channel.close()
+            self.channel = None
 
     def request(self, relay, op, **payload):
         if not self.proof:
@@ -206,7 +214,7 @@ class Recipient:
                 or claim["state"] != "claimed"
                 or not all(RUN_ID.fullmatch(claim[name]) for name in ("run", "lease"))
                 or type(claim["code"]) is not bool
-                or (claim["code"] and not self.allow_code)
+                or (claim["code"] and not (self.allow_code or self.owner_code))
                 or type(claim["expires"]) is not int
                 or claim["expires"] > (self.pair.deadline + WINDOW) * 1000
                 or not isinstance(claim["ticket"], str)
@@ -214,6 +222,7 @@ class Recipient:
             ):
                 raise ValueError
             body = open_packet(claim["ticket"].encode("ascii"), key)
+            one_code = self.owner_code and claim["code"]
             if (
                 set(body)
                 != {
@@ -226,7 +235,8 @@ class Recipient:
                     "password",
                     "seed",
                 }
-                or body["format"] != "creator-standby-fill/v1"
+                | ({"authenticator"} if one_code else set())
+                or body["format"] != ("creator-standby-fill/v2" if one_code else "creator-standby-fill/v1")
                 or body["origin"] != self.pair.origin
                 or not hmac.compare_digest(body["binding"], digest(self.pair.raw))
                 or body["run"] != claim["run"]
@@ -237,12 +247,18 @@ class Recipient:
             ):
                 raise ValueError
             setup = setup_material(body["seed"])
-            if bool(setup) != claim["code"]:
+            if bool(setup) != (claim["code"] and not one_code):
                 raise ValueError
             now = time.time()
             remaining = body["expires"] / 1000 - now
             if not 1 < remaining <= WINDOW + 3:
                 raise ValueError
+            if one_code:
+                if remaining > 900 + 3:
+                    raise ValueError
+                self.channel = OneCode.accept(
+                    body["authenticator"], body["run"], self.host, body["expires"]
+                )
             return Grant(
                 self.pair.origin,
                 self.pair.sid,

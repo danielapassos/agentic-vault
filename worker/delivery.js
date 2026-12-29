@@ -31,7 +31,7 @@ function effectiveRunState(row,now){
 async function readHostedReport(query,owner,id,now){
  // All output fields come from a fixed vocabulary. A result applies to this
  // run at its observation time only. Never echo IDs, activity or free text.
- const row=await query("SELECT task,platform,state,result,expires,seen,armed,started,finished,report_end,1 AS allowed FROM standby_checks "+
+ const row=await query("SELECT task,platform,state,result,expires,seen,armed,started,finished,report_end,1 AS allowed"+promptStatusColumns+" FROM standby_checks "+
    "WHERE owner=? AND report_hash=? AND report_end>? AND armed>? AND "+currentGrant+
    " AND EXISTS (SELECT 1 FROM agent_permissions p WHERE p.owner=standby_checks.owner AND p.id=standby_checks.grant_id AND p.expires>=standby_checks.report_end)",
    owner,await hash(id),now,now-historyWindow).first();
@@ -43,7 +43,8 @@ async function readHostedReport(query,owner,id,now){
    recordedAt:new Date(row.finished??row.started??row.armed).toISOString(),
    expiresAt:new Date(row.report_end).toISOString(),
    credentialAccess:false,signInVerified:false,runCreated:false,
-   next:'Report this one separate browser result with its timestamp. Never use it to start a check, request access or infer the current account or session.'
+   next:'Report this one separate browser result with its timestamp. Never use it to start a check, request access or infer the current account or session.',
+   ...privatePromptHint(row,state,now)
  });
 }
 // Device discovery is separate from an approved standby ticket. A fresh signed
@@ -105,10 +106,10 @@ async function hostLinkOwner(db,query,owner,b,now,changed){
  if(b.op==='forgetDevice'){
    if(!exact(b,['op','device']))return wrongShape();
    const [result]=await db.batch([
-     query("UPDATE linked_hosts SET owner=NULL,linked=NULL,until=NULL,"+dropLinkRights+" WHERE device=? AND owner=?",b.device,owner),
+     query("UPDATE linked_hosts SET owner=NULL,linked=NULL,until=NULL,"+dropLinkRights+" WHERE device=? AND owner=? RETURNING device",b.device,owner),
      query("UPDATE standby_checks SET ticket=NULL,lease=NULL,finished=?,state='cancelled' WHERE owner=? AND linked_device=? AND state IN "+activeStates,now,owner,b.device)
    ]);
-   return result.meta.changes===1?json({linked:false}):changed();
+   return result.results?.length===1&&result.results[0].device===b.device?json({linked:false}):changed();
  }
  if(!exact(b,['op','device','binding','id'])||!validId(b.binding)||!validId(b.id))return wrongShape();
  const account=await permissionAccount(b.binding);

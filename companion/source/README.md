@@ -1,4 +1,4 @@
-# Creator Access · 0.6.0
+# Creator Access · 0.7.0
 
 > **Source example only.** The public build uses a reserved, non-routable Site address. Use fictional data. The hosted browser paths require separate approval and can incur API charges. Do not enter credentials or install services to run the demo.
 

@@ -12,11 +12,11 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 MODULES = """
 __init__ __main__ authenticator authenticator_demo autofill cli consent handoff
-device hosted html meta relay report rounds safety standby state
+device hosted html meta private_code relay report rounds safety standby state
 """.split()
 TESTS = """
 __init__ conftest test_authenticator test_autofill test_hosted test_meta
-test_safety test_device test_linux test_standby test_state
+test_safety test_device test_linux test_private_code test_standby test_state
 """.split()
 FILES = ["STANDBY.md", "creator-standby@.service", "pyproject.toml", "requirements-tested.txt", "recovery.py", "test_recovery.py"]
 FILES += ["LINUX.md","creator-link@.service", "host_runner.py", "linux_setup.py", "linux-runtime.lock"]

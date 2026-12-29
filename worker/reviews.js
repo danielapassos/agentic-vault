@@ -60,8 +60,9 @@ async function handleReviewTool(db,uid,name,args,answer){
      try{
        if(await query('SELECT device,pulse,stamp,state,seen,until,slot,signature,read_hash,read_nonce,read_end,prepare_grant,prepare_end,prepare_hash FROM linked_hosts WHERE device=? AND 0','connection_test').first())throw Error();
        if(await query('SELECT id,owner,task,platform,signal,state,created,expires,decided,account FROM owner_prompts WHERE id=? AND 0','connection_test').first())throw Error();
+       if(await query('SELECT id,owner,task,platform,receipt_hash,state,expires FROM hosted_requests WHERE id=? AND 0','connection_test').first())throw Error();
        const test=await query('SELECT r.id,r.owner,r.task,r.platform,r.signal,r.state,r.created,r.expires,r.decided,r.withdrawn,r.retired,p.account,p.handle,p.login,p.code,p.pairing,p.revoked,p.expires,p.replacement FROM signin_reviews r LEFT JOIN agent_permissions p ON p.id=r.grant_id WHERE r.id=? AND 0','connection_test').first();
-       if(test||await query('SELECT host,lease,trigger_hash,allow_stop,linked_device,report_hash,report_end,report_nonce FROM standby_checks WHERE run=? AND 0','connection_test').first())throw Error();
+       if(test||await query('SELECT host,lease,trigger_hash,allow_stop,linked_device,report_hash,report_end,report_nonce,code_mode,prompt_id,prompt_end,prompt_packet,answer_packet,request_ref FROM standby_checks WHERE run=? AND 0','connection_test').first())throw Error();
      }catch{return answer('The review store is unavailable. Leave this platform paused.',true)}
      const tool=reviewTools.find(t=>t.name==='request_signin_review');
      return answer(JSON.stringify({status:'ready',reviewStore:'available',credentialAccess:false,
@@ -72,7 +73,7 @@ async function handleReviewTool(db,uid,name,args,answer){
           tools:linkTools.map(t=>t.name),privateShell:false},
        hosted:{store:'available',requiredFields:standbySchema.required,tools:standbyTools.map(t=>t.name),hostVerified:false,runCreated:false},
        requestTool:tool.name,requiredFields:tool.inputSchema.required,hostSchemaVerified:false,
-       next:'Ready confirms only review-store read access here. Host availability, permissions, browser authentication and account identity remain unverified. Confirm the request tool in this task exposes task, platform, signal and permission without calling it. Report read access separately. Missing permission means incompatible. Hidden fields mean unverified. Stop in either case. Vault cannot autofill this browser. For automatic sign-in, stop before creating any handoff or hosted run.'}));
+       next:'Ready confirms only review-store read access here. Host availability, permissions, browser authentication and account identity remain unverified. Confirm the request tool in this task exposes task, platform, signal and permission without calling it. Report read access separately. Missing permission means incompatible. Hidden fields mean unverified. Stop in either case. Vault cannot autofill this browser. For automatic sign-in here, stop before creating any handoff or hosted run. Only an explicit separate-browser request can use request_hosted_signin after full preflight.'}));
    }
    if(!exact(args,['id'])||!validId(args.id))return answer('Use only the original review ID or connection_test.',true);
    const row=await query(reviewSelect+'WHERE r.id=? AND r.owner=? AND r.created>?',args.id,owner,Date.now()-retainWindow).first();
@@ -81,6 +82,8 @@ async function handleReviewTool(db,uid,name,args,answer){
      if(once)return answer(once);
      const report=await readHostedReport(query,owner,args.id,Date.now());
      if(report)return answer(report);
+     const invitation=await readPendingHosted(query,owner,args.id,Date.now());
+     if(invitation)return answer(invitation);
      const device=await readHostStatus(query,owner,args.id,Date.now());
      if(device)return answer(device);
    }
@@ -134,7 +137,8 @@ async function permissionDashboard(query,owner,now){
    ") WHERE owner=? AND at>? AND at<=? ORDER BY at DESC LIMIT 80",owner,now-historyWindow,now).all()).results;
  const standby=await standbyDashboard(query,owner,now);
  const devices=await linkedDashboard(query,owner,now);
- return json({grants,events:events.map(({owner,...event})=>event),...(standby.length?{standby}:{}),...(devices.length?{devices}:{})});
+ const requests=await pendingHosted(query,owner,now);
+ return json({grants,...(requests.length?{hostedRequests:requests}:{}),events:events.map(({owner,...event})=>event),...(standby.length?{standby}:{}),...(devices.length?{devices}:{})});
 }
 async function handleInbox(request,url,db){
  const h=request.headers,uid=h.get('oai-authenticated-user-id');
@@ -142,15 +146,17 @@ async function handleInbox(request,url,db){
     h.get('x-creator-inbox')!=='1'||(h.has('sec-fetch-site')&&h.get('sec-fetch-site')!=='same-origin'))return unavailable();
  if(!/^application\/json(?:\s*;|$)/i.test(h.get('content-type')||'')||Number(h.get('content-length'))>18000)return wrongShape();
  let b;
- try{const raw=await request.text();if(raw.length>18000)return wrongShape();b=JSON.parse(raw);if(raw.length>512&&b?.op!=='standbyArm')return wrongShape()}catch{return wrongShape()}
+ try{const raw=await request.text();if(raw.length>18000)return wrongShape();b=JSON.parse(raw);if(raw.length>512&&b?.op!=='standbyArm'&&!(b?.op==='standbyAnswer'&&raw.length<=1536))return wrongShape()}catch{return wrongShape()}
  const owner=await reviewOwner(uid),query=(sql,...args)=>db.prepare(sql).bind(...args),now=Date.now();
  const changed=()=>json({error:'changed'},409);
+ if(b?.op==='declineHosted')return declineHosted(query,owner,b,now,changed);
  if(b?.op==='linkCard')return linkCard(query,uid,owner,b,changed);
  if(['approveOnce','declineOnce','withdrawOnce'].includes(b?.op))return decidePrompt(query,owner,b,now,changed);
  if(['shareHost','endHostShare'].includes(b?.op))return hostRightOwner(query,owner,b,now,changed);
  if(b?.op==='linkedStatus'&&exact(b,['op']))return json({devices:await linkedDashboard(query,owner,now)});
  if(['linkDevice','forgetDevice','prepareDevice'].includes(b?.op))return hostLinkOwner(db,query,owner,b,now,changed);
  if(['shareReport','stopReport'].includes(b?.op))return shareHostedReport(query,owner,b,now,changed);
+ if(['standbyPrompt','standbyAnswer'].includes(b?.op))return ownerCodeExchange(query,owner,b,now,changed);
  if(['standbyFind','standbyArm','standbyStop'].includes(b?.op))return standbyOwner(db,query,owner,b,now,changed);
  if(exact(b,['op'])&&b.op==='permissions')return permissionDashboard(query,owner,now);
  if(b?.op==='grant'){
@@ -174,16 +180,16 @@ async function handleInbox(request,url,db){
    return insert.meta.changes===1?json({id,expires:expire}):changed();
  }
  if(b?.op==='revoke'&&exact(b,['op','id'])&&validId(b.id)){
-   const row=await query('UPDATE agent_permissions SET revoked=? WHERE id=? AND owner=? AND revoked IS NULL AND expires>?',now,b.id,owner,now).run();
-   return row.meta.changes===1?json({revoked:true}):changed();
+   const row=await query('UPDATE agent_permissions SET revoked=? WHERE id=? AND owner=? AND revoked IS NULL AND expires>? RETURNING id',now,b.id,owner,now).first();
+   return row?.id===b.id?json({revoked:true}):changed();
  }
  if(b?.op==='revokeAll'&&exact(b,['op'])){
    const [row]=await db.batch([
-     query('UPDATE agent_permissions SET revoked=? WHERE owner=? AND revoked IS NULL AND expires>?',now,owner,now),
+     query('UPDATE agent_permissions SET revoked=? WHERE owner=? AND revoked IS NULL AND expires>? RETURNING id',now,owner,now),
      query("UPDATE owner_prompts SET state='cancelled',decided=?,chat_card=NULL WHERE owner=? AND state IN ('pending','approved_once') AND expires>?",now,owner,now),
      query('UPDATE linked_hosts SET '+dropLinkRights+' WHERE owner=?',owner)
    ]);
-   return json({revoked:true,count:row.meta.changes});
+   return json({revoked:true,count:row.results.length});
  }
  if(exact(b,['op'])&&b.op==='list'){
    const list=await query(reviewSelect+'WHERE r.owner=? AND r.created>? AND r.retired IS NULL ORDER BY (r.state=\'pending\' AND p.revoked IS NULL AND p.expires>? AND r.expires>?) DESC,r.created DESC LIMIT 48',owner,now-retainWindow,now,now).all();

@@ -39,16 +39,22 @@ export async function prepare(t,{platform='instagram',task='creator',pair=true,c
     await v.until(()=>!v.get('hostedOptions').hidden||!v.get('accessError').hidden,'host pairing');
     assert(v.get('accessError').hidden,v.get('accessError').textContent);
   };
-  async function arm(host,{include=false,immediate=false,duration=15}={}){
+  async function arm(host,{include=false,immediate=false,duration=15,codeMode=""}={}){
     await pairHost(host);
     assert(v.get('standbySubmit').disabled&&!v.get('hostedCode').checked);
     if(include)v.click('hostedCode');
     if(immediate)v.fill('hostedStart','now');else v.fill('hostedDuration',String(duration));
+    if(codeMode){
+      assert(!v.get('hostedVerification').hidden&&v.get('hostedSeed').hidden);
+      assert.equal(v.get('hostedCodeMode').value,'');
+      v.fill('hostedCodeMode',codeMode);
+      assert(v.get('hostedDuration').disabled&&v.get('standbySubmit').disabled);
+    }
     v.click('hostedConsent');v.click('standbySubmit');
     await v.until(()=>button('stop')||!v.get('accessError').hidden,'sealed approval');
     assert(button('stop'),v.get('accessError').textContent);
     const claim=f.log.filter(log=>log.op==='standbyArm').at(-1);
-    assert(claim&&claim.code===include&&claim.immediate===immediate);
+    assert(claim&&claim.code===(include||!!codeMode)&&claim.immediate===immediate);
     const safe=JSON.stringify(f.log);
     for(const value of [pass,secret,seed,name])assert(!safe.includes(value));
     if(immediate){assert(!button('copy'));return null}
@@ -58,5 +64,5 @@ export async function prepare(t,{platform='instagram',task='creator',pair=true,c
     for(const value of [pass,secret,seed,host,name,claim.ticket,owner.binding,owner.input.permission])assert(!copied.includes(value));
     return {task,platform,run:claim.run,trigger:copied.match(/trigger=([a-f0-9]{32})/)[1]};
   }
-  return {v,f,owner,button,pairHost,arm};
+  return {v,f,owner,button,pairHost,arm,pass};
 }

@@ -1,4 +1,6 @@
-# Private Linux host · Creator Access 0.6.0
+# Private Linux host · Creator Access 0.7.0
+
+The new one-code flow is optional. A private Site release does not update an installed host. Before any upgrade, review the new archive, dependencies, service templates, offline tests, credentials and cost controls. Leave existing services disabled until the owner explicitly approves the live setup. The default template permits no code transfer. See [Request from chat with a saved login](STANDBY.md#request-from-chat-with-a-saved-login) for the optional, per-run authenticator channel. A setup-only link never starts a browser.
 
 > **Source example only.** The public build uses a reserved, non-routable Site address. Use fictional data. The hosted browser paths require separate approval and can incur API charges. Do not enter credentials or install services to run the demo.
 

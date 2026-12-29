@@ -7,7 +7,8 @@ async function checkPair(item,raw,standby=false){
   const p=JSON.parse(raw);
   const now=Math.floor(Date.now()/1000);
   const fields=standby?'allow_code,challenge,expires,format,origin,public_key,task':'challenge,expires,format,origin,public_key';
-  if(Object.keys(p).sort().join()!==fields||p.format!==(standby?'creator-standby/v1':'creator-pair/v1')||
+  const oneCode=standby&&p.format==='creator-standby/v2'&&p.allow_code===true;
+  if(Object.keys(p).sort().join()!==fields||(!oneCode&&p.format!==(standby?'creator-standby/v1':'creator-pair/v1'))||
     (standby&&(typeof p.allow_code!=='boolean'||!['creator','trends','threads_reader'].includes(p.task)||p.origin==='https://studio.example'))||
     p.origin!==item.origin||typeof p.challenge!=='string'||!/^[0-9a-f]{64}$/.test(p.challenge)||
     !Number.isSafeInteger(p.expires)||p.expires<=now||p.expires>now+910||
@@ -17,16 +18,17 @@ async function checkPair(item,raw,standby=false){
   const algorithm=recipient.algorithm;
   if(algorithm.modulusLength!==3072||asText(algorithm.publicExponent)!=='AQAB')throw Error();
   const binding=Array.from(new Uint8Array(await subtle.digest('SHA-256',utf.encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
-  return {recipient,binding,expires:p.expires,task:p.task,allowCode:p.allow_code};
+  return {recipient,binding,expires:p.expires,task:p.task,allowCode:p.allow_code&&!oneCode,oneCode};
 }
-async function prepareFill(item,m){
+async function prepareFill(item,m,vaultKey){
   const standby=['inspectStandby','sealStandby'].includes(m.op);
-  const {recipient,binding,expires,task,allowCode}=await checkPair(item,m.pair,standby);
+  const {recipient,binding,expires,task,allowCode,oneCode}=await checkPair(item,m.pair,standby);
   if(standby&&(m.host!==binding.slice(0,24)||m.task!==task||m.origin!==item.origin))throw Error();
   const setup=item.seed?readSeed(item.seed):null;
   const supportedCode=!!setup&&setup.byteLength>=16&&/^[A-Z2-7]{16,128}$/.test(item.seed);
   setup?.fill(0);
-  if(m.op==='inspectStandby')return {expires,origin:item.origin,supportedCode:allowCode&&supportedCode};
+  if(m.op==='inspectStandby')return {expires,origin:item.origin,supportedCode:allowCode&&supportedCode,
+    ...(oneCode?{oneCode:true,savedCode:supportedCode}:{})};
   if(m.op==='inspectPair')return {expires,origin:item.origin,supportedCode};
   if(standby){
     if(m.op!=='sealStandby'||typeof m.run!=='string'||!/^[a-f0-9]{32}$/.test(m.run)||
@@ -40,11 +42,24 @@ async function prepareFill(item,m){
   const iv=random(12);
   const envelope=standby?{format:'creator-standby-fill/v1',run:m.run,expires:m.until}:
     {format:'creator-fill/v1',expires,duration:m.duration};
+  let box;
+  if(Object.hasOwn(m,'codeMode')){
+    if(!standby||!oneCode||m.includeCode||!vaultKey||!['manual','saved'].includes(m.codeMode)||
+       (m.codeMode==='saved'&&!supportedCode)||m.until>Date.now()+900000)throw Error();
+    const raw=random(64),nonce=random(12);
+    try{
+      const aad=codeBinding(item,m);
+      const wrapped=await subtle.encrypt({name:'AES-GCM',iv:nonce,additionalData:aad},vaultKey,raw);
+      box=asText(new Uint8Array([...nonce,...new Uint8Array(wrapped)]));
+      envelope.format='creator-standby-fill/v2';
+      envelope.authenticator={mode:m.codeMode,ask:asText(raw.subarray(0,32)),reply:asText(raw.subarray(32))};
+    }finally{raw.fill(0)}
+  }
   const content=utf.encode(JSON.stringify({...envelope,binding,origin:item.origin,
     username:item.username,password:item.password,seed:m.includeCode?item.seed:''}));
   try{
     const sealed=new Uint8Array(await subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(header),tagLength:128},key,content));
     if(expires<=Date.now()/1000)throw Error();
-    return {ticket:[header,base64url(wrapped),base64url(iv),base64url(sealed.subarray(0,-16)),base64url(sealed.subarray(-16))].join('.')};
+    return {...(box?{box}:{}),ticket:[header,base64url(wrapped),base64url(iv),base64url(sealed.subarray(0,-16)),base64url(sealed.subarray(-16))].join('.')};
   }finally{content.fill(0)}
 }

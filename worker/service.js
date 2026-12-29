@@ -26,7 +26,8 @@ const tools=[
  {name:'get_signin_bridges',
   description:'Read sign-in options before asking for a handoff. Static information only. Cannot inspect a browser, access logins, grant permission or start a run. Never treat as sign-in evidence.',
   inputSchema:{type:'object',properties:{},required:[],additionalProperties:false},
-  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}}
+  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
+ hostedRequestTool
 ].map(tool=>tool._meta===appMeta?tool:{...tool,_meta:{...tool._meta,
   ui:{...tool._meta?.ui,visibility:['model']},'openai/widgetAccessible':false}});
 async function verify(pub,signature,nonce){
@@ -90,7 +91,7 @@ async function handle(request,env){
  const verdict=(status,id,fail=false)=>answer({content:[{type:'text',text:JSON.stringify({simulation:true,status,...(id?{id}:{})})}],...(fail?{isError:true}:{})});
  if(mcp){
   if(b.jsonrpc!=='2.0'||typeof b.method!=='string')return rpcError(-32600,'Invalid request');
-  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.13.0'};
+  const capabilities={tools:{},resources:{}},serverInfo={name:'creator-vault',version:'0.14.0'};
   if(b.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities,serverInfo});
   if(b.method==='initialize'){
     const protocolVersion=b.params?.protocolVersion==='2025-11-25'?'2025-11-25':'2025-06-18';
@@ -111,6 +112,7 @@ async function handle(request,env){
  if(mcp){
    const name=b.params?.name,args=b.params?.arguments;
    const guidance=(value,isError=false)=>answer({content:[{type:'text',text:value}],...(isError?{isError:true}:{})});
+   if(name==='request_hosted_signin')return requestHostedSignIn(env.DB,uid,args,guidance);
    if(name==='prepare_host_pairing')return handlePrepareTool(env.DB,uid,args,guidance);
    if(name==='stop_hosted_check'||standbyTools.some(tool=>tool.name===name))return handleStandbyTool(env.DB,uid,name,args,guidance);
    if(cardTools.some(tool=>tool.name===name))return handleCardTool(env.DB,uid,name,args,answer);
@@ -120,10 +122,12 @@ async function handle(request,env){
      if(args!==undefined&&!exact(args,[]))return guidance('This tool takes no arguments.',true);
      return guidance(JSON.stringify({
        status:'options_only',authorized:false,sessionChecked:false,requestCreated:false,
-       currentBrowser:{vaultAutofill:false,secureForm:'unverified',ownerAction:'Only if the original browser offers its own secure sign-in form, the owner may use a compatible phone password manager. A remote screen alone is insufficient.'},
+       currentBrowser:{vaultAutofill:false,secureForm:'unverified',ownerAction:'Only if the original browser offers its own secure sign-in form, the owner may use a compatible phone password manager or enter one code privately if prompted. A remote screen alone is insufficient. If takeover is declined, stop.'},
        ownerOnly:{url:ownerHome+'#bridges',use:'Show this link to the owner only. Never open it as an agent. Fictional tests do not verify live access. A .kdbx is a permanent private copy, never an agent approval.'},
        manual:'Only if the owner explicitly chooses personal takeover. A handoff cannot fill credentials.',
-       separateBrowser:{originalTab:false,hostVerified:false,requires:'A paired Creator Access client and separate exact one-run owner authorization with explicit API cost acceptance. May submit credentials and spend funds.'},
+       separateBrowser:{originalTab:false,hostVerified:false,request:'request_hosted_signin',ownerUrl:ownerHome+'#hosted',
+         flow:'Only if the owner explicitly wants a separate check. Requires a linked online browser host, pairing permission and owner approval in Hosted. Creator Access 0.7 with --owner-code supports one saved or privately entered authenticator code. No code or secret in chat. Never substitute a handoff.',
+         requires:'A paired Creator Access client and separate exact one-run owner authorization with explicit API cost acceptance. May submit credentials and spend funds.'},
        stop:'Follow the task and current guide. Stop on a warning, hold, replay risk, unclear scope or existing request. For automatic Vault fill in this tab, report unavailable and stop. Never switch methods, repeat a claim, request files or secrets, or infer permission to post.'
      }));
    }

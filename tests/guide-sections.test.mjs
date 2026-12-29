@@ -63,7 +63,7 @@ function checkPage(page,id,version){
 
 test('one private read-only tool advertises only fixed section IDs and no free-form selector',async()=>{
   const {tools}=await rpc('tools/list',{});
-  assert.equal(tools.length,18);
+  assert.equal(tools.length,19);
   assert.deepEqual(tools.slice(14,17).map(t=>t.name),['preview_handoff_card','read_handoff_card','submit_handoff_choice']);
   // Frozen from the ten v12 tools, including absence of optional annotations.
   const original=tools.slice(0,10).map(({name,inputSchema,annotations})=>({name,inputSchema,annotations}));

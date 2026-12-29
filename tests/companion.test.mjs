@@ -19,7 +19,7 @@ test('companion download requires a Site identity and serves only a fixed, non-e
  const archive=Buffer.from(await res.arrayBuffer());
  assert.equal(archive.compare(readFileSync('companion/Creator-Access.zip')),0);
  assert(archive.includes('Creator-Access/README.md')&&archive.includes('creator_access/autofill.py'));
- for(const filename of ['creator_access/standby.py','creator_access/relay.py','STANDBY.md','creator-standby@.service','tests/test_standby.py','creator_access/device.py','creator-link@.service','host_runner.py','linux_setup.py','linux-runtime.lock','linux-release.json','LINUX.md','tests/test_linux.py']){
+ for(const filename of ['creator_access/standby.py','creator_access/private_code.py','creator_access/relay.py','STANDBY.md','creator-standby@.service','tests/test_standby.py','creator_access/device.py','creator-link@.service','host_runner.py','linux_setup.py','linux-runtime.lock','linux-release.json','LINUX.md','tests/test_linux.py']){
    assert(archive.includes('Creator-Access/'+filename));
  }
  for(const marker of ['.env.local','.sqlite','__pycache__','.cvfill','.cvpair','.coverage']){

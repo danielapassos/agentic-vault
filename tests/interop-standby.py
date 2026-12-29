@@ -4,7 +4,7 @@ host and SDK all run. Every provider HTTP request goes to MockTransport.
 import json
 import subprocess
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -47,14 +47,34 @@ def simulated_site(site, mode):
 
 
 def exercise(site,mode,expected):
+    single=mode.startswith("private_")
+    invitation=mode in ("private_chat","private_form")
     origin=SITES[site][0]
     tr=Transport()
     with simulated_site(site,mode) as post, TemporaryDirectory() as d:
+        if single:
+            assert post({"op":"clock-local","time":int(time.time()*1000)})=={"set":True}
+
         def relay_request(req):
             assert str(req.url)==SITE_URL
             assert req.headers["oai-sites-authorization"]=="Bearer synthetic-site"
             assert "authorization" not in req.headers and "cookie" not in req.headers
-            obj=post(json.loads(req.content))
+            incoming=json.loads(req.content)
+            if single:
+                # Keep both synthetic sides and the worker on the same clock,
+                # including across a second unlock or slow local RSA generation.
+                assert post({"op":"clock-local","time":int(time.time()*1000)})=={"set":True}
+            if mode in ("private_warning","private_method","private_origin"):
+                assert incoming["op"]!="askCode"
+            if mode=="private_tampered" and incoming["op"]=="askCode":
+                packet=incoming["packet"]
+                incoming["packet"]=("A" if packet[0]!="A" else "B")+packet[1:]
+            obj=post(incoming)
+            if incoming["op"]=="takeCode":
+                if mode=="private_change":
+                    tr.require(form(TOTP,origin=origin),"req_changed")
+                if mode=="private_lost":
+                    raise httpx.ReadTimeout("fictional lost response")
             return httpx.Response(obj["status"],json=obj["body"])
 
         def provider(req):
@@ -78,11 +98,23 @@ def exercise(site,mode,expected):
                 assert [item["value"] for item in event["response"]["fields"]]==[NAME,PW]
                 if mode=="revoke":
                     assert post("revoke-local")=={"stopped":True}
-                tr.require(form(TOTP,origin=origin),"req_2")
+                prompt=form(TOTP,origin=origin)
+                if mode=="private_warning":prompt["reason"]="Security warning"
+                if mode=="private_method":prompt["reason"]="Enter SMS code"
+                if mode=="private_origin":prompt["credential_origin"]="https://tiktok.com"
+                tr.require(prompt,"req_2")
             else:
-                assert event["request_id"]=="req_2" and mode=="ok"
+                assert event["request_id"]=="req_2" and mode in (
+                    "ok","private_saved","private_manual","private_resume","private_chat","private_form"
+                )
                 value=event["response"]["fields"][0]["value"]
                 assert value.isdigit() and len(value)==6
+                if mode in ("private_manual","private_resume","private_form"):
+                    assert value=="031457"
+                if mode in ("private_saved","private_chat"):
+                    from cryptography.hazmat.primitives.hashes import SHA1
+                    from cryptography.hazmat.primitives.twofactor.totp import TOTP as Authenticator
+                    assert value==Authenticator(SECRET,6,SHA1(),30).generate(int(time.time())).decode()
                 tr.complete("observed")
             return res
 
@@ -94,9 +126,9 @@ def exercise(site,mode,expected):
             browser=Browser(state,client)
             browser.new(site,25)
             relay=Relay("synthetic-site",transport=httpx.MockTransport(relay_request))
-            host=Host(browser,relay,site,origin,"creator",allow_code=True)
+            host=Host(browser,relay,site,origin,"creator",allow_code=not single,owner_code=single)
             try:
-                if mode=="ok":
+                if mode=="ok" or invitation:
                     # Python signatures -> real UI/Worker WebCrypto -> signed slot
                     # -> read-only receipt. All HTTP below uses MockTransport.
                     probe(relay)
@@ -109,15 +141,18 @@ def exercise(site,mode,expected):
                     host.pair()
                 assert host.tick()=="waiting"
                 assert post("arm-local")=={"ready":True}
-                assert host.tick()=="armed"
+                if not invitation:
+                    assert host.tick()=="armed"
+                    assert post("trigger-local")=={"ready":True}
                 assert len(tr.posts)==1
-                assert post("trigger-local")=={"ready":True}
                 if mode=="recycle":
                     tr.session["environment"]["id"]="new_environment"
                 # Keep time consistent, while avoiding a rollover during the mock.
                 real=time.time()
                 shift=1 if real%30>=23 else 0
-                with patch("creator_access.autofill.time.time",side_effect=lambda: real+shift):
+                # The private round trip can include a fresh tab and a second
+                # unlock. Its synthetic wall clock advances with monotonic time.
+                with nullcontext() if single else patch("creator_access.autofill.time.time",side_effect=lambda: real+shift):
                     # The clock cannot pause during a late code window. Let it
                     # advance in that case instead of forcing a stale code.
                     if (real+shift)%30 < 23 or mode in ("manual","recycle","warning"):
@@ -128,10 +163,13 @@ def exercise(site,mode,expected):
                     outcome=host.tick(wait=lambda n:time.sleep(n) if n==1 else None)
                 data=post("outcome-local")
                 assert outcome==expected,(mode,outcome)
-                assert data["status"]==("cancelled" if mode=="revoke" else "done")
-                assert data["result"]==(None if mode=="revoke" else expected)
+                assert data["state" if invitation else "status"]==("cancelled" if mode in ("revoke","private_revoked") else "done")
+                assert data["result"]==(None if mode in ("revoke","private_revoked") else expected)
                 assert host.slot is None and host.tick()==expected
-                assert len(tr.posts)=={"ok":4,"revoke":3,"manual":3,"recycle":1,"warning":2}[mode]
+                if single:
+                    assert len(tr.posts)==(4 if expected=="observed" else 3)
+                else:
+                    assert len(tr.posts)=={"ok":4,"revoke":3,"manual":3,"recycle":1,"warning":2}[mode]
                 assert all(x not in "\n".join(state.db.iterdump()) for x in (NAME,PW,SECRET.decode()))
                 if mode=="warning":
                     assert state.hold(site)
@@ -147,3 +185,12 @@ if __name__=="__main__":
         exercise(platform,"ok","observed")
     for mode,expected in (("manual","verification"),("revoke","interrupted"),("recycle","recycled"),("warning","blocked")):
         exercise("instagram",mode,expected)
+    for mode,expected in (
+        ("chat","observed"),("form","observed"),("tampered","review"),("saved","observed"),("manual","observed"),("resume","observed"),
+        ("change","review"),("revoked","interrupted"),("warning","review"),
+        ("method","review"),("origin","review"),("lost","review"),
+    ):
+        now=(int(time.time())//30+1)*30+5
+        start=time.monotonic()
+        with patch("time.time",side_effect=lambda: now+(time.monotonic()-start)):
+            exercise("tiktok","private_"+mode,expected)

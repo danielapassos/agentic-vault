@@ -19,6 +19,12 @@ You can run your own copy on **ChatGPT Sites** with owner-only access, or on **C
 
 Each device encrypts your logins and authenticator keys locally. Only the encrypted snapshot and its sync metadata go to your private server. Your passphrase and unfinished drafts stay on your device.
 
+## Use one saved login
+
+A connected chat can ask for a separate browser sign-in with `request_hosted_signin`. In **Agent access → Hosted**, match its reference, choose your login and trusted host, then approve one run, API cost and short status sharing. The companion submits the approved login through the [Agents API authentication response](https://developers.openai.com/api/docs/guides/agents-api/tools/computer-use#handle-sign-in). The chat gets a read-only receipt. Its original browser stays unchanged.
+
+Creator Access 0.7 supports one code generated on your device or entered privately in Vault. The authenticator setup key stays on that device in both modes. This requires an online linked browser host with `--owner-code`, matching permissions and the original unlocked tab. Follow the [private host guide](companion/source/STANDBY.md#request-from-chat-with-a-saved-login). Security warnings and unresolved submissions still stop the run. Offline tests use fictional data and cannot prove live provider support.
+
 ## Try the [sign-in bridges](docs/bridges.md)
 
 Open **Settings → Test sign-in bridges**. Try a fictional encrypted KeePass file for phone AutoFill or send a sample to a local Creator Access demo. Neither test needs an account password or API funds. A real export creates a permanent copy for one login and excludes verification keys.

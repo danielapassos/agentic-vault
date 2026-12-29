@@ -149,3 +149,34 @@ test('secure form mode only prepares an owner instruction and never falls back t
  assert.equal(w.localStorage.length+w.sessionStorage.length,0);
  assert.deepEqual(network,[]);
 });
+
+test('saved-login guide prepares only a separate browser request, never a grant or a start',async t=>{
+ const url='https://vault.example/guide#saved-login';
+ const page=await(await app.fetch(new Request(url,{headers:{'oai-authenticated-user-id':'guide-fixture'}}),{})).text();
+ const dom=new JSDOM(page,{url,runScripts:'outside-only'}),w=dom.window,get=id=>w.document.getElementById(id);
+ t.after(()=>w.close());
+ const network=[],copies=[];
+ w.fetch=async()=>{network.push('fetch');throw Error()};
+ w.open=()=>network.push('open');
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async v=>copies.push(v)}});
+ runInContext(get('directive').ownerDocument.querySelector('script').textContent,dom.getInternalVMContext());
+ const choose=(id,value)=>{get(id).value=value;get(id).dispatchEvent(new w.Event('change'))};
+ assert.equal(get('requestPermission').value,'hosted');
+ assert(get('copyReviewDirective').hidden);
+ for(const task of ['creator','trends','threads_reader']){
+   choose('requestTask',task);
+   for(const platform of task==='threads_reader'?['threads']:['instagram','threads','tiktok']){
+     choose('onceSite',platform);
+     get('copyReviewDirective').click();
+     const s=copies.at(-1);
+     for(const x of ['request_hosted_signin once','task='+task,'platform='+platform,'permission to ask only',
+       'separate Agents API browser','API cost','unresolved submission','reference','read_signin_review','Never open Vault',
+       'hosted_report','readOnly=true','separate_agents_api','ownerAction=private_authenticator_form','closesAt','No browser takeover'])assert(s.includes(x),x);
+     assert.doesNotMatch(s,/request_one_time_handoff|claim_one_time_handoff|start_hosted_check|[a-f0-9]{32}/);
+   }
+ }
+ assert.equal(copies.length,7);assert.deepEqual(network,[]);
+ choose('requestTask','signins');
+ assert.equal(get('requestPermission').value,'check');
+ assert(get('requestPermission').disabled);
+});

@@ -57,6 +57,7 @@ function clearAccess(){
 }
 const currentAccess=n=>n===accessGeneration&&$('access').open&&!document.hidden;
 function accessPanel(title,id){
+  if(id!=='accessHome')watchPrivateCodes(false);
   text('accessTitle',title);
   for(const panel of ['accessHome','accessConfirm','accessForm','standbyForm'])show(panel,panel===id);
   $('access').scrollTop=0;
@@ -65,6 +66,7 @@ function accessPanel(title,id){
 function accessTab(activity){
   const hosted=activity==='hosted';
   if(!hosted)cancelLinkWait();
+  watchPrivateCodes(hosted);
   $('showRules').setAttribute('aria-pressed',String(!activity));
   $('showHosted').setAttribute('aria-pressed',String(hosted));
   $('showEvents').setAttribute('aria-pressed',String(activity===true));
@@ -134,6 +136,8 @@ async function loadAccess(notice='',preferred=null,activity=false){
       return [r.id,scope?await permissionRef(scope.binding,r.id):null];
     })));
     if(!currentAccess(n))return;
+    try{await resumeManualForms(hosted,n)}catch{/* Keep stop and revocation available. */}
+    if(!currentAccess(n))return;
     activePermissions=[...data.grants];accountIndex=accounts;
     preferredAccount=Array.from(accounts.values()).find(s=>s.entry===preferred)?.account||'';
     if(preferredAccount)activePermissions.sort((a,b)=>Number(b.account===preferredAccount)-Number(a.account===preferredAccount));
@@ -145,7 +149,7 @@ async function loadAccess(notice='',preferred=null,activity=false){
     }
     if(!currentAccess(n))return;
     renderDevices(devices);
-    renderStandby(hosted,devices);
+    renderStandby(hosted,devices,data.hostedRequests??[]);
     for(const event of data.events)$('eventList').append(activityRow(event));
     const locked=!!revision&&!unlocked,full=activePermissions.length>=48;
     show('noEvents',!data.events.length&&!hosted.length);show('noRules',!activePermissions.length);

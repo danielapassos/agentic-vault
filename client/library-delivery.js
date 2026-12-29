@@ -19,6 +19,7 @@ function reportInstructions(r){
    'For '+taskNames[r.task]+' only. Read one existing '+siteNames[r.platform]+' result before '+new Date(r.reportEnd).toISOString()+'.',
    'Use only Creator Vault read_signin_review with id='+r.receipt+'. Never echo this receipt or send it anywhere else.',
    'Expect status=hosted_report, readOnly=true, task='+r.task+', platform='+r.platform+' and browser=separate_agents_api. Otherwise stop and report unavailable.',
+   ...(r.codeMode==='manual'?['Only while running with ownerAction=private_authenticator_form, show me the private Hosted link and closesAt time. I’ll enter one code in Vault on the device and browser I approved from. No browser takeover.']:[]),
    'Give the state, result and recordedAt time. A result applies only to that separate browser at that time. Account identity and this task’s browser are unverified.',
    'This is read-only. Do not start a run, request access, visit the vault or a social site, approve a prompt, change a task or try to sign in.'
  ].join(' ');
@@ -28,7 +29,7 @@ function reportControls(node,r){
  const box=standbyLine('details','','hostSection reportSharing');
  const actions=standbyLine('div','','permissionActions');
  box.append(standbyLine('summary',r.reportNonce?'Status shared until '+dateLabel(r.reportEnd):'Share status with a task'),
-   standbyLine('p',r.reportNonce?'Only this check’s status and time are shared. '+(r.receipt?'Copy the receipt into the intended private task.':'Unlock with the original login to copy the receipt.'):
+   standbyLine('p',r.requestStatus?'The chat already has a read-only receipt for this check’s status and time.':r.reportNonce?'Only this check’s status and time are shared. '+(r.receipt?'Copy the receipt into the intended private task.':'Unlock with the original login to copy the receipt.'):
    'A task with your plugin and this receipt can read the result for up to 24 hours, until the permission expires or you stop sharing. It can’t start a sign-in.','small'),actions);
  box.open=!!r.reportNonce;
  const reload=(msg,tab)=>loadAccess(msg,null,tab);
@@ -140,14 +141,14 @@ $('deviceForm').addEventListener('submit',async event=>{
    }
  }finally{if(n===accessGeneration){accessBusy=false;$('connectDevice').disabled=false}}
 });
-function linkedChoices(actions,devices,rule,scope){
+function linkedChoices(actions,devices,rule,scope,request=null){
  for(const d of devices){
    if(!linkOnline(d)||d.task!==rule.task||d.platform!==rule.platform)continue;
-   if(d.state==='waiting')standbyAction(actions,'Review pairing · '+shortLink(d),'reviewDevice',()=>startStandby(rule,scope,d));
-   if(d.state==='available')standbyAction(actions,'Prepare · '+shortLink(d),'prepare',()=>prepareDevice(d,rule,scope));
+   if(d.state==='waiting')standbyAction(actions,'Review pairing · '+shortLink(d),'reviewDevice',()=>startStandby(rule,scope,d,request));
+   if(d.state==='available')standbyAction(actions,'Prepare · '+shortLink(d),'prepare',()=>prepareDevice(d,rule,scope,request));
  }
 }
-async function prepareDevice(d,rule,scope){
+async function prepareDevice(d,rule,scope,request=null){
  if(waitingDevice||!linkOnline(d)||!unlocked||expired()){message('accessError','Unlock and refresh the host first.');return}
  const n=accessGeneration,until=Date.now()+90000;
  waitingDevice=d.device;
@@ -168,7 +169,7 @@ async function prepareDevice(d,rule,scope){
      }
      if(live.state==='waiting'){
        stop();
-       if(!accessBusy&&!$('deviceSetup').open&&!$('taskConnect').open)startStandby(rule,scope,live);
+       if(!accessBusy&&!$('deviceSetup').open&&!$('taskConnect').open)startStandby(rule,scope,live,request);
        else message('accessStatus','A pairing is ready. Refresh when you’re ready to review it.');
        return;
      }

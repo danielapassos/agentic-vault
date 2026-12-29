@@ -50,6 +50,19 @@ function deviceFormText(task,site){
  ].join(' ');
 }
 // This builds a private instruction for the owner to copy. No approval, network call or stored grant.
+function savedLoginText(task,site){
+ if(!Object.hasOwn(taskLabels,task)||!Object.hasOwn(siteLabels,site)||(task==='threads_reader'&&site!=='threads'))return '';
+ return [
+   'For '+taskLabels[task]+' on '+siteLabels[site]+' only, ask me once to use my saved Creator Vault login in a separate Agents API browser.',
+   'This is permission to ask only. I will confirm the exact login, one run, its API cost and short status sharing privately in Hosted.',
+   'Read all of Hosted checks and its prerequisites. Stop on any alert, hold, verification challenge, unresolved submission, pending request, uncertainty or read-only task.',
+   'Check read_signin_review with id=connection_test. Require ready and hosted.store available. Verify request_hosted_signin takes exactly task and platform and read_signin_review takes only id. Stop if anything is missing, hidden or incompatible.',
+   'Call request_hosted_signin once with task='+task+' and platform='+site+'. Show me only the reference and private Hosted link. Keep the receipt in this task.',
+   'After my decision use only read_signin_review with the original id. Require hosted_report, readOnly=true, separate_agents_api and matching task and platform.',
+   'Only while running with ownerAction=private_authenticator_form, show me the private Hosted link and closesAt time. I’ll enter one code in Vault on the device and browser I approved from. No browser takeover.',
+   'Report the separate result and time. No handoff, start command, posting, retries or sign-in in the current tab. Never open Vault or ask for secrets or codes.'
+ ].join(' ');
+}
 function oneTimeText(task,site){
  if(!Object.hasOwn(taskLabels,task)||!Object.hasOwn(siteLabels,site)||(task==='threads_reader'&&site!=='threads'))return '';
  return [
@@ -67,15 +80,17 @@ function taskInstruction(){
  if(task==='signins')modeChooser.value='check';
  modeChooser.disabled=task==='signins';
  const test=modeChooser.value==='check',once=modeChooser.value==='once',device=modeChooser.value==='device';
- const needsSite=once||device;
+ const hosted=modeChooser.value==='hosted';
+ const needsSite=once||device||hosted;
  const reader=task==='threads_reader';
  get('onceSiteRow').hidden=!needsSite;
  onceSite.disabled=!needsSite||reader;
  if(needsSite&&reader)onceSite.value='threads';
  if(!needsSite)onceSite.value='';
- const prompt=device?deviceFormText(task,onceSite.value):once?oneTimeText(task,onceSite.value):'';
+ const prompt=hosted?savedLoginText(task,onceSite.value):device?deviceFormText(task,onceSite.value):once?oneTimeText(task,onceSite.value):'';
  get('taskLimit').textContent=task==='signins'?
    'The original sign-in check is observation-only. Test the plugin independently.':
+   hosted?'Request only. Approve in Hosted with a linked Creator Access browser, a matching pairing permission and separate API charges. Your current tab stays unchanged.':
    device?'For a new sign-in in the original chat. A supported device password manager can fill the secure form if offered. This uses no Vault request.':
    once?'You’ll sign in yourself. This approval lets the agent offer the tab to you.':
    test?'Try the read-only check in the intended task before enabling requests.':'Only the vault owner can issue a private request reference.';
@@ -91,17 +106,19 @@ onceSite.addEventListener('change',taskInstruction);
 modeChooser.addEventListener('change',taskInstruction);
 get('copyReviewDirective').addEventListener('click',async()=>{
  const once=modeChooser.value==='once',device=modeChooser.value==='device';
- if(modeChooser.value!=='check'&&!once&&!device)return;
+ const hosted=modeChooser.value==='hosted';
+ if(modeChooser.value!=='check'&&!once&&!device&&!hosted)return;
  const instruction=get('requestDirective').textContent;
- const builder=device?deviceFormText:oneTimeText;
- if((device||once)&&(taskChooser.value==='signins'||!instruction||instruction!==builder(taskChooser.value,onceSite.value)))return;
+ const builder=hosted?savedLoginText:device?deviceFormText:oneTimeText;
+ if((device||once||hosted)&&(taskChooser.value==='signins'||!instruction||instruction!==builder(taskChooser.value,onceSite.value)))return;
  const message=get('requestCopyStatus');
  try{
   await navigator.clipboard.writeText(instruction);
   if(get('requestDirective').textContent!==instruction)return;
-  message.textContent=once||device?'Copied. No request sent.':'Copied. You can add these instructions to the chosen task.';
+  message.textContent=once||device||hosted?'Copied. No request sent.':'Copied. You can add these instructions to the chosen task.';
  }catch{message.textContent='Select and copy the instructions above.'}
  message.hidden=false;
 });
 if(location.hash==='#secure-form')modeChooser.value='device';
+if(location.hash==='#saved-login')modeChooser.value='hosted';
 taskInstruction();

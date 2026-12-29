@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createDevice} from './link-fixture.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {reviewFixture} from './review-fixture.mjs';
@@ -198,4 +199,178 @@ test('a task cannot stop a run by default. Only the opted-in original trigger ca
  assert.equal((await stop(b)).status,'unconfirmed');
  assert.equal((await b.start()).status,'cancelled');
  assert.equal((await a.read()).status,'armed');
+});
+
+const v2={format:'creator-standby/v2'};
+const packet=()=>randomBytes(212).toString('base64');
+async function privateStep(t,mode='saved'){
+ const o=await make(t,{extra:v2});
+ Object.assign(o.arm,{code:true,codeMode:mode});
+ const lease=await o.claim(),challenge=unique();
+ const request={...lease,challenge,end:Date.now()+85000,packet:packet()};
+ const watch={...o.find,op:'standbyPrompt',run:lease.run};
+ const answer={...watch,op:'standbyAnswer',challenge,packet:packet()};
+ const take={...lease,challenge};
+ return {...o,lease,request,watch,answer,take};
+}
+test('private verification has separate host and owner endpoints, a single answer and no replay',async t=>{
+ const {f,host,api,request,watch,answer,take,lease,read,args}=await privateStep(t);
+ assert.deepEqual(await(await f.inbox(watch)).json(),{status:'waiting'});
+ assert.notEqual((await f.inbox(answer)).status,200);
+ for(const wrong of [{run:unique()},{lease:unique()},{proof:unique()+unique()},{host:unique().slice(0,24)},
+     {challenge:'fake'},{end:Date.now()-1},{end:Date.now()+100000},{packet:'123456'},{extra:true}]){
+    assert.notEqual((await api('askCode',{...request,...wrong})).status,200);
+ }
+ assert.notEqual((await api('askCode',request,{origin:'https://vault.example'})).status,200);
+ assert.equal((await api('askCode',request)).status,200);
+ assert.notEqual((await api('askCode',request)).status,200);
+ assert.deepEqual(await(await api('takeCode',take)).json(),{waiting:true});
+ assert.equal((await(await f.inbox(watch)).json()).packet,request.packet);
+ for(const wrong of [{run:unique()},{challenge:unique()},{binding:unique()},{id:unique()},{host:unique().slice(0,24)},
+    {value:'012345'},{packet:'123456'},{packet:packet()+'%'},{code:true}]){
+    assert.notEqual((await f.inbox({...answer,...wrong})).status,200);
+ }
+ for(const headers of [{origin:'https://elsewhere.example'},{'oai-authenticated-user-id':'else'},{'x-creator-inbox':'0'}])
+   assert.notEqual((await f.inbox(answer,headers)).status,200);
+ assert((await f.rpc('read_hosted_check',{...args,packet:answer.packet})).failed);
+ const replies=await Promise.all([f.inbox(answer),f.inbox({...answer,packet:packet()})]);
+ assert.equal(replies.filter(r=>r.status===200).length,1);
+ assert.equal(stored(f,host).prompt_packet,null);
+ const winner=stored(f,host).answer_packet;
+ const state=JSON.stringify(await read());
+ for(const secret of [winner,request.challenge,request.packet,lease.lease,host])assert(!state.includes(secret));
+ const results=await Promise.all([api('takeCode',take),api('takeCode',take)]);
+ assert.equal(results.filter(r=>r.status===200).length,1);
+ assert.deepEqual(await results.find(r=>r.status===200).json(),{packet:winner});
+ assert.equal(stored(f,host).answer_packet,null);
+ assert.notEqual((await f.inbox(answer)).status,200);
+ assert.notEqual((await api('askCode',{...request,challenge:unique()})).status,200);
+ assert.notEqual((await api('takeCode',take)).status,200);
+ assert.equal((await api('finish',{...lease,result:'review'})).status,200);
+ assert.equal(stored(f,host).prompt_id,null);
+});
+test('only a current manual challenge can return an owner link, with no run reference or send capability',async t=>{
+ for(const mode of ['saved','manual']){
+   const {f,api,request,host,read,watch,answer}=await privateStep(t,mode);
+   assert(!('ownerAction' in await read()));
+   assert.equal((await api('askCode',request)).status,200);
+   const result=await read();
+   assert.equal(result.status,'running');
+   for(const value of [host,request.lease,request.run,request.packet,request.challenge,watch.binding,watch.id])
+     assert(!JSON.stringify(result).includes(value));
+   if(mode==='manual'){
+     assert.equal(result.ownerAction,'private_authenticator_form');
+     assert.equal(result.closesAt,new Date(request.end).toISOString());
+     const url=new URL(result.ownerUrl);
+     assert.equal(url.protocol,'https:');assert.equal(url.hash,'#hosted');assert.equal(url.search,'');
+     f.DB.prepare('UPDATE standby_checks SET prompt_end=? WHERE host=?').bind(Date.now()-5,host).run();
+     const expired=await read();
+     assert(!('ownerAction' in expired));assert(!('ownerUrl' in expired));
+     assert.notEqual((await f.inbox(answer)).status,200);
+   }else{
+     assert(!('ownerAction' in result));assert(!('ownerUrl' in result));
+   }
+ }
+});
+test('one code cannot turn into a reusable-key grant or be authorized without cost and code permission',async t=>{
+ const valid={code:true,codeMode:'manual'};
+ for(const [extra,grant,change] of [[{}, {},valid],[v2,{code:false},valid],[v2,{}, {code:true}],[v2,{}, {...valid,code:false}],
+     [v2,{}, {...valid,acceptCost:false}],[v2,{}, {...valid,codeMode:'other'}],[v2,{}, {...valid,expires:Date.now()+1800000}]]){
+   const {f,arm}=await make(t,{extra,grant});
+   assert.notEqual((await f.inbox({...arm,...change})).status,200);
+ }
+ const old=await make(t);old.arm.code=true;
+ const receipt=await old.claim();
+ assert.notEqual((await old.api('askCode',{...receipt,challenge:unique(),end:Date.now()+30000,packet:packet()})).status,200);
+});
+test('stop, revocation, expiry, host loss and finish block verification delivery',async t=>{
+ for(const how of ['stop','revoke','finish','expired','stale','close']){
+   const {f,host,g,api,request,watch,answer,take,lease}=await privateStep(t,'manual');
+   assert.equal((await api('askCode',request)).status,200);
+   assert.equal((await f.inbox(answer)).status,200);
+   if(how==='stop')await f.inbox({op:'standbyStop',run:lease.run});
+   if(how==='revoke')await f.inbox({op:'revoke',id:g.id});
+   if(how==='finish')await api('finish',{...lease,result:'review'});
+   if(how==='close')await api('close');
+   if(how==='expired')f.DB.prepare('UPDATE standby_checks SET prompt_end=? WHERE host=?').bind(Date.now()-1,host).run();
+   if(how==='stale')f.DB.prepare('UPDATE standby_checks SET seen=? WHERE host=?').bind(Date.now()-121000,host).run();
+   assert.equal((await api('takeCode',take)).status,403);
+   assert.deepEqual(await(await f.inbox(watch)).json(),{status:'closed'});
+   if(!['expired','stale'].includes(how))assert.equal(stored(f,host).answer_packet,null);
+ }
+});
+const invite=(f,overrides={},user)=>f.rpc('request_hosted_signin',{task:'creator',platform:'instagram',...overrides},user);
+async function linked(t){
+ const o=await make(t,{extra:v2}),d=createDevice(o.f);
+ assert.equal((await d.send('waiting',o.host)).status,200);
+ assert.equal((await d.connect()).status,200);
+ const result=await invite(o.f);
+ assert.equal(result.status,'pending_owner');
+ const data=await(await o.f.inbox({op:'permissions'})).json();
+ const [{id:request}]=data.hostedRequests;
+ assert(!JSON.stringify(data).includes(result.id));
+ assert.equal(result.reference,request.slice(0,8).toUpperCase());
+ Object.assign(o.arm,{device:d.device,request,shareStatus:true,immediate:true,code:true,codeMode:'saved'});
+ return {...o,d,result,request};
+}
+test('agent asks once, owner starts one separate run, receipt reads status only and can be revoked',async t=>{
+ const {f,arm,api,host,result,request,read,args}=await linked(t);
+ assert.equal(result.runCreated,false);
+ assert.equal(result.authorized,false);
+ assert.equal((await f.read(result.id)).status,'pending_owner');
+ assert.notEqual((await f.read(result.id,'else')).status,'pending_owner');
+ assert.equal((await invite(f)).status,'not_requested');
+ assert.equal(stored(f,host).state,'waiting');
+ assert.deepEqual(await(await api('poll')).json(),{state:'waiting'});
+ for(const wrong of [{request:result.id},{request:unique()},{device:unique()},{shareStatus:false},{acceptCost:false},
+     {immediate:false},{allowStop:true},{expires:Date.now()+3600000},{binding:unique()},{id:unique()}])
+   assert.notEqual((await f.inbox({...arm,...wrong})).status,200);
+ assert.equal(stored(f,host).state,'waiting');
+ assert.equal((await f.inbox(arm)).status,200);
+ assert.equal((await f.inbox(arm)).status,409);
+ assert.equal((await read()).status,'unavailable');
+ assert.equal((await f.rpc('start_hosted_check',{...args,trigger:result.id})).status,'unavailable');
+ assert.equal(stored(f,host).trigger_hash,null);
+ assert.equal((await f.read(result.id)).state,'queued');
+ const claim=await(await api('poll')).json();
+ assert.equal(claim.state,'claimed');
+ assert.equal((await f.read(result.id)).state,'running');
+ assert.equal((await api('finish',{run:arm.run,lease:claim.lease,result:'observed'})).status,200);
+ const status=await f.read(result.id);
+ assert.equal(status.status,'hosted_report');assert.equal(status.readOnly,true);
+ assert.equal(status.browser,'separate_agents_api');assert.equal(status.result,'observed');
+ for(const v of [result.id,arm.request,host,arm.binding,arm.ticket,arm.run,arm.device,claim.lease])assert(!JSON.stringify(status).includes(v));
+ assert.equal((await f.inbox({op:'stopReport',run:arm.run,nonce:request})).status,200);
+ assert.notEqual((await f.read(result.id)).status,'hosted_report');
+ assert.equal((await invite(f)).status,'not_requested');
+});
+test('no hosted invitation on hidden grants, missing identity, unlinked or setup-only hosts and invalid scope',async t=>{
+ const f=reviewFixture(t);
+ assert.equal((await invite(f)).status,'not_requested');
+ for(const bad of [{task:'signins'},{task:'threads_reader'},{platform:'other'},{account:'x'},{acceptCost:true},{code:'123456'},{signal:'login'}])
+   assert((await invite(f,bad)).failed);
+ const d=createDevice(f);
+ await d.send('available');await d.connect();
+ assert.equal((await invite(f)).status,'not_requested');
+ await f.grant({pairing:true});
+ await d.send('link_only');
+ assert.equal((await invite(f)).status,'not_requested');
+ await d.send('available');
+ assert.equal((await invite(f,{},'someone-else')).status,'not_requested');
+ assert((await invite(f,{},'')).failed);
+ const requests=await Promise.all([invite(f),invite(f)]);
+ assert.equal(requests.filter(r=>r.status==='pending_owner').length,1);
+ assert.equal((await f.list()).length,0);
+});
+test('decline, expiry, revoke and unlink prevent arming or reusing an invitation',async t=>{
+ for(const how of ['decline','expiry','revoke','unlink']){
+   const {f,g,d,arm,request,result,host}=await linked(t);
+   if(how==='decline')assert.equal((await f.inbox({op:'declineHosted',id:request})).status,200);
+   if(how==='expiry')f.DB.prepare('UPDATE hosted_requests SET expires=created+1 WHERE id=?').bind(request).run();
+   if(how==='revoke')await f.inbox({op:'revoke',id:g.id});
+   if(how==='unlink')await d.forget();
+   assert.notEqual((await f.inbox(arm)).status,200);
+   assert.notEqual((await f.read(result.id)).status,'pending_owner');
+   assert.equal(stored(f,host).state,'waiting');
+ }
 });

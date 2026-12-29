@@ -38,10 +38,12 @@ def result_for(state):
 
 
 class Host:
-    def __init__(self, browser, relay, site, origin, task, *, allow_code=False):
+    def __init__(self, browser, relay, site, origin, task, *, allow_code=False, owner_code=False):
         if (
             origin not in SITES.get(site, ())
             or task not in TASKS
+            or type(owner_code) is not bool
+            or (owner_code and allow_code)
             or (task == "threads_reader" and site != "threads")
         ):
             raise Stop("Use the exact origin, platform and task.")
@@ -51,6 +53,7 @@ class Host:
         self.origin = origin
         self.task = task
         self.allow_code = allow_code
+        self.owner_code = owner_code
         self.slot = None
         self.state = "idle"
 
@@ -98,6 +101,7 @@ class Host:
                 row["env"],
                 t.id if t else None,
                 self.allow_code,
+                owner_code=self.owner_code,
             )
         try:
             slot.register(self.relay)
@@ -132,6 +136,14 @@ class Host:
                 raise Stop("Authorization unavailable.")
             grant.bind(b, site)
 
+        def owner_exchange(checked, remaining):
+            def send(op, **data):
+                slot.valid()
+                grant.bind(b, site)
+                return slot.request(self.relay, op, **receipt, **data)
+
+            return slot.channel.exchange(send, checked, wait or time.sleep, remaining)
+
         def before_start(baseline):
             if slot.baseline != baseline:
                 raise Stop("The browser was used while the approval was waiting.")
@@ -152,7 +164,10 @@ class Host:
                 if state != "running":
                     return result_for(state)
                 grant.marker = b.state.session(site)["pending"]
-                return result_for(drive(b, site, grant, wait=wait, guard=guard))
+                return result_for(drive(
+                    b, site, grant, wait=wait, guard=guard,
+                    exchange=owner_exchange if slot.channel else None,
+                ))
         except Exception:  # noqa: BLE001 - redact all untrusted response data
             # Never put provider text, identifiers or secret values in the result.
             if b.state.outstanding(site):
@@ -162,6 +177,8 @@ class Host:
             return "review"
         finally:
             grant.close()
+            if slot.channel:
+                slot.channel.close()
 
     def tick(self, *, wait=None):
         """Poll once. Even a lost claim response closes the slot permanently."""
@@ -382,7 +399,13 @@ def options(argv):
             cmd.add_argument(
                 "--apex", action="store_true", help="Use the exact native origin without www"
             )
-            cmd.add_argument(
+            codes = cmd.add_mutually_exclusive_group()
+            codes.add_argument(
+                "--owner-code",
+                action="store_true",
+                help="Permit one encrypted code from the unlocked owner's Vault, never a setup key",
+            )
+            codes.add_argument(
                 "--allow-code",
                 action="store_true",
                 help="Allow an extra, explicit Vault authenticator-key approval",
@@ -515,6 +538,7 @@ def run(args):
                     SITES[args.site][int(args.apex)],
                     args.task,
                     allow_code=args.allow_code,
+                    owner_code=args.owner_code,
                 )
                 with listen(root, args.site) as listener:
                     device = None

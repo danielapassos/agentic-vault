@@ -1,6 +1,6 @@
 [project]
 name = "creator-access"
-version = "0.6.0"
+version = "0.7.0"
 description = "Private sign-in diagnostics for creator workflows"
 requires-python = ">=3.11"
 dependencies = ["cryptography>=46,<52", "openai==3.74.1", "httpx==0.29.0", "joserfc==1.8.0"]

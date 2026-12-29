@@ -17,7 +17,7 @@ const paths={
   copy:'M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2ZM3 15V5q0-2 2-2h10'
 };
 export function library(){
-  const worker=read('common.js')+'\n'+read('fill-worker.js')+'\n'+read('vault-worker.js');
+  const worker=read('common.js')+'\n'+read('fill-worker.js')+'\n'+read('private-code-worker.js')+'\n'+read('vault-worker.js');
   const decoder=read('vendor/jsQR-1.4.0.js');
   if(createHash('sha256').update(decoder).digest('hex')!=='bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859')throw Error('Unexpected QR decoder');
   const qrWorker='/* jsQR 1.4.0, github.com/cozmo/jsQR\n'+read('vendor/jsQR-LICENSE.txt')+'\n*/\n'+
@@ -34,7 +34,7 @@ export function library(){
     .replace('/*QR*/',()=>read('library-qr.js'))
     .replace('/*QR_WORKER*/',()=>JSON.stringify(qrWorker).replaceAll('<','\\u003c'))
     .replace('/*INBOX*/',()=>read('card-protocol.js').replace(/^export /gm,'')+'\n'+read('library-inbox.js')+'\n'+read('library-chat.js'))
-    .replace('/*ACCESS*/',()=>read('permission-ids.js')+'\n'+read('library-access.js')+'\n'+read('library-standby.js')+'\n'+read('host-proof.js')+'\n'+read('library-delivery.js'))
+    .replace('/*ACCESS*/',()=>read('permission-ids.js')+'\n'+read('library-access.js')+'\n'+read('library-standby.js')+'\n'+read('library-private-code.js')+'\n'+read('private-code-storage.js')+'\n'+read('host-proof.js')+'\n'+read('library-delivery.js'))
     .replace('/*FILL*/',()=>read('library-fill.js'))
     .replace('/*SYNC*/',()=>read('library-sync.js'))
     .replace('/*STORAGE*/',()=>read('library-storage.js'))

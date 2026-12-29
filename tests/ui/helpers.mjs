@@ -59,8 +59,8 @@ export async function session(t,{db=fixture(),credentials=null,owner='synthetic-
   const {window:w}=dom,doc=w.document;
   const get=id=>{const node=doc.getElementById(id);assert(node,id);return node};
   const until=async(fn,label='state')=>{
-    const end=Date.now()+5000;
-    do{if(errors.length)throw errors[0];if(await fn())return;await delay(10)}while(Date.now()<end);
+    const end=performance.now()+5000;
+    do{if(errors.length)throw errors[0];if(await fn())return;await delay(10)}while(performance.now()<end);
     throw Error('Timed out at '+label+' '+['editError','protectError','unlockError','reason','failure'].map(x=>get(x).textContent).join(' '));
   };
   const click=id=>{

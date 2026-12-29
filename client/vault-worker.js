@@ -186,7 +186,7 @@ async function run(m){
     }
   }
   if(!key)return {locked:true};
-  if(!['code','refresh','sealDraft','readDraft','qrSeed'].includes(m.op))bump();
+  if(!['code','refresh','sealDraft','readDraft','qrSeed','inspectVerification','answerVerification'].includes(m.op))bump();
   const entry=items.find(i=>i.id===m.id);
   switch(m.op){
     case 'sealDraft':return sealDraft(m.draft,m.meta);
@@ -212,7 +212,8 @@ async function run(m){
       return {sent:true};
     }
     case 'inspectStandby':case 'sealStandby':
-    case 'inspectPair':case 'sealFill':return prepareFill(entry,m);
+    case 'inspectPair':case 'sealFill':return prepareFill(entry,m,key);
+    case 'inspectVerification':case 'answerVerification':return verifyOnce(entry,m,key);
     case 'touch':return {deadline};
     case 'refresh':{
       const {records}=await decryptFile(m.file,null,true);
