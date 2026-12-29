@@ -18,7 +18,7 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // This pin is from the reviewed build. Never construct the trust source from
 // received replies. A future client needs an independent release channel.
 const localIndex=()=>({manifest:reviewed,
-  digest:'8e00927d18eaf4d6edbded94f824885f2042e124b3b94a096b12b96bda4f9928'});
+  digest:'97bcaf84923124eb1fd644b9e48bdaa44a16ecdae17498e829d240dce9150a45'});
 
 // Each operation adds mandatory chapters, even when the lookup starts elsewhere.
 // "facts" require explicit booleans. No operation is inferred from a tool or ID.

@@ -125,7 +125,7 @@ test('a synced second profile can review a matched login and revoke a handoff, a
  const r=await f.request({...grant.input,signal:'two_factor'});assert.equal(r.status,'pending');
  await login(other,{pass:randomUUID(),secret,totp:true});
  await openReview(other);assert(other.get('allowHandoff').disabled&&other.get('reviewMatch').disabled);
- w.click('join');w.fill('syncPhrase',pass);w.click('syncSubmit');
+ w.click('join');await w.until(()=>!w.get('syncSecret').hidden,'existing copy');w.fill('syncPhrase',pass);w.click('syncSubmit');
  await w.until(()=>!w.get('sync').open&&w.get('accounts').textContent.includes('287 082'));
  await openReview(w);assert(w.get('requestAccount').textContent.includes(first));
  assert(w.get('reviewApp').hidden);w.click('reviewMatch');w.click('allowHandoff');

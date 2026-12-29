@@ -1,6 +1,8 @@
-// Request coordination only. Agent labels are self-reported. A task needs a
-// private request reference AND the site's authenticated user connection.
+// Request coordination only. Labels are self-reported. Saved rules require
+// a private reference. One-time requests require a separate owner decision.
+// Both paths require the site's authenticated user connection.
 // No MCP tool can grant access, expose a login, or mark a session signed in.
+const ownerHome='https://vault.example.invalid/';
 const reviewTasks=['creator','trends','threads_reader'];
 const reviewSites=['instagram','threads','tiktok'];
 const reviewSignals=['login','two_factor'];
@@ -10,7 +12,7 @@ const reviewTools=[
   inputSchema:{type:'object',properties:{task:{type:'string',enum:reviewTasks},platform:{type:'string',enum:reviewSites},signal:{type:'string',enum:reviewSignals},permission:{type:'string',pattern:'^[0-9a-f]{32}$',description:'Request-only reference from the owner’s private task instructions. Never use a password, token or verification code.'}},required:['task','platform','signal','permission'],additionalProperties:false},
   annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
  {name:'read_signin_review',
-  description:'With id connection_test, ready confirms review-store read access only. Host, permissions, sign-in and identity remain unverified. Compare these with the request tool available to this task without submitting a request. Otherwise read only the original receipt id. For host_status or hosted_report, report only the availability or separate browser result with its timestamp. This read cannot start a run. Only a current handoff permits offering takeover through Vault in the original browser if supported. A result never supplies credentials, proves sign-in or authorizes other actions.',
+  description:'With id connection_test, ready confirms review-store read access only. Host, permissions, sign-in and identity remain unverified. Compare these with the request tool available to this task without submitting a request. Otherwise read only the original receipt id. For host_status or hosted_report, report only the availability or separate browser result with its timestamp. This read cannot start a run. For a one-time request, approved_once still needs an exact, successful claim. Only a current handoff permits offering takeover through Vault in the original browser if supported. A result never supplies credentials, proves sign-in or authorizes other actions.',
   inputSchema:{type:'object',properties:{id:{type:'string',pattern:'^(connection_test|[0-9a-f]{32})$'}},required:['id'],additionalProperties:false},
   annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}}
 ];
@@ -40,7 +42,7 @@ function reviewReply(status,r){
  const result={status,signInVerified:false,credentialAccess:false,next:reviewInstructions[status]};
  if(r){
    result.id=r.id;result.reference=r.id.slice(0,8).toUpperCase();
-   if(status==='pending')result.inbox='https://vault.example.invalid/#requests';
+   if(status==='pending')result.inbox=ownerHome+'#requests';
    if(status==='pending'||status==='handoff')result.expiresAt=new Date(r.end).toISOString();
  }
  return JSON.stringify(result);
@@ -56,6 +58,7 @@ async function handleReviewTool(db,uid,name,args,answer){
    if(exact(args,['id'])&&args.id==='connection_test'){
      try{
        if(await query('SELECT device,pulse,stamp,state,seen,until,slot,signature,read_hash,read_nonce,read_end,prepare_grant,prepare_end,prepare_hash FROM linked_hosts WHERE device=? AND 0','connection_test').first())throw Error();
+       if(await query('SELECT id,owner,task,platform,signal,state,created,expires,decided,account FROM owner_prompts WHERE id=? AND 0','connection_test').first())throw Error();
        const test=await query('SELECT r.id,r.owner,r.task,r.platform,r.signal,r.state,r.created,r.expires,r.decided,r.withdrawn,r.retired,p.account,p.handle,p.login,p.code,p.pairing,p.revoked,p.expires,p.replacement FROM signin_reviews r LEFT JOIN agent_permissions p ON p.id=r.grant_id WHERE r.id=? AND 0','connection_test').first();
        if(test||await query('SELECT host,lease,trigger_hash,allow_stop,linked_device,report_hash,report_end,report_nonce FROM standby_checks WHERE run=? AND 0','connection_test').first())throw Error();
      }catch{return answer('The review store is unavailable. Leave this platform paused.',true)}
@@ -72,6 +75,8 @@ async function handleReviewTool(db,uid,name,args,answer){
    if(!exact(args,['id'])||!validId(args.id))return answer('Use only the original review ID or connection_test.',true);
    const row=await query(reviewSelect+'WHERE r.id=? AND r.owner=? AND r.created>?',args.id,owner,Date.now()-retainWindow).first();
    if(!row){
+     const once=await readPrompt(query,owner,args.id,Date.now());
+     if(once)return answer(once);
      const report=await readHostedReport(query,owner,args.id,Date.now());
      if(report)return answer(report);
      const device=await readHostStatus(query,owner,args.id,Date.now());
@@ -138,6 +143,7 @@ async function handleInbox(request,url,db){
  try{const raw=await request.text();if(raw.length>18000)return wrongShape();b=JSON.parse(raw);if(raw.length>512&&b?.op!=='standbyArm')return wrongShape()}catch{return wrongShape()}
  const owner=await reviewOwner(uid),query=(sql,...args)=>db.prepare(sql).bind(...args),now=Date.now();
  const changed=()=>json({error:'changed'},409);
+ if(['approveOnce','declineOnce','withdrawOnce'].includes(b?.op))return decidePrompt(query,owner,b,now,changed);
  if(['shareHost','endHostShare'].includes(b?.op))return hostRightOwner(query,owner,b,now,changed);
  if(b?.op==='linkedStatus'&&exact(b,['op']))return json({devices:await linkedDashboard(query,owner,now)});
  if(['linkDevice','forgetDevice','prepareDevice'].includes(b?.op))return hostLinkOwner(db,query,owner,b,now,changed);
@@ -157,7 +163,10 @@ async function handleInbox(request,url,db){
       "SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (? IS NULL OR EXISTS(SELECT 1 FROM agent_permissions WHERE owner=? AND id=? AND replacement=?)) "+
       "AND NOT EXISTS(SELECT 1 FROM agent_permissions WHERE owner=? AND account=? AND task=? AND revoked IS NULL) "+
       "AND (SELECT COUNT(*) FROM agent_permissions WHERE owner=? AND revoked IS NULL AND expires>?)<48",
-      id,owner,account,handle,b.task,b.platform,+b.login,+b.code,+b.pairing,now,expire,b.replace,owner,b.replace,id,owner,account,b.task,owner,now)
+      id,owner,account,handle,b.task,b.platform,+b.login,+b.code,+b.pairing,now,expire,b.replace,owner,b.replace,id,owner,account,b.task,owner,now),
+     query("UPDATE owner_prompts SET state='cancelled',decided=? WHERE owner=? AND task=? AND platform=? "+
+       "AND state IN ('pending','approved_once') AND expires>? AND EXISTS(SELECT 1 FROM agent_permissions WHERE owner=? AND id=?)",
+       now,owner,b.task,b.platform,now,owner,id)
    ]);
    return insert.meta.changes===1?json({id,expires:expire}):changed();
  }
@@ -168,14 +177,18 @@ async function handleInbox(request,url,db){
  if(b?.op==='revokeAll'&&exact(b,['op'])){
    const [row]=await db.batch([
      query('UPDATE agent_permissions SET revoked=? WHERE owner=? AND revoked IS NULL AND expires>?',now,owner,now),
+     query("UPDATE owner_prompts SET state='cancelled',decided=? WHERE owner=? AND state IN ('pending','approved_once') AND expires>?",now,owner,now),
      query('UPDATE linked_hosts SET '+dropLinkRights+' WHERE owner=?',owner)
    ]);
    return json({revoked:true,count:row.meta.changes});
  }
  if(exact(b,['op'])&&b.op==='list'){
    const list=await query(reviewSelect+'WHERE r.owner=? AND r.created>? AND r.retired IS NULL ORDER BY (r.state=\'pending\' AND p.revoked IS NULL AND p.expires>? AND r.expires>?) DESC,r.created DESC LIMIT 48',owner,now-retainWindow,now,now).all();
-   return json({items:list.results.map(r=>({id:r.id,task:r.task,platform:r.platform,signal:r.signal,state:reviewStatus(r,now),
-     created:r.created,expires:r.end,decided:r.decided,account:r.account,pairing:!!r.pairing}))});
+   const items=list.results.map(r=>({id:r.id,task:r.task,platform:r.platform,signal:r.signal,state:reviewStatus(r,now),
+     created:r.created,expires:r.end,decided:r.decided,account:r.account,pairing:!!r.pairing}));
+   const rank=r=>r.state==='pending'?2:['approved_once','handoff'].includes(r.state)?1:0;
+   items.push(...await listPrompts(query,owner,now));
+   return json({items:items.sort((a,b)=>rank(b)-rank(a)||b.created-a.created).slice(0,48)});
  }
  const approve=b?.op==='handoff'||b?.op==='prepared',cancel=b?.op==='cancelled';
  const keys=['op','id','task','platform','signal'];

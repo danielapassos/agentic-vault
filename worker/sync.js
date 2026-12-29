@@ -33,13 +33,18 @@ async function handleSync(request,url,db){
     if(raw.length>2410000)return wrongShape();
     body=JSON.parse(raw);
   }catch{return wrongShape()}
-  if(!validObj(body)||!['read','put','remove'].includes(body.op)||
+  if(!validObj(body)||!['exists','read','put','remove'].includes(body.op)||
     !exact(body,body.op==='put'?['op','base','file']:['op','base'])||
     (body.base!==null&&!validId(body.base)))return wrongShape();
   const owner=await hash('creator-vault-sync-v1:'+id);
   const query=(sql,...args)=>db.prepare(sql).bind(...args);
   const current=()=>query('SELECT revision,modified,salt,nonce,ciphertext FROM vault_copies WHERE owner=?',owner).first();
   const conflict=()=>json({error:'conflict'},409);
+  if(body.op==='exists'){
+    if(body.base!==null)return wrongShape();
+    const found=await query('SELECT 1 AS available FROM vault_copies WHERE owner=?',owner).first();
+    return json({available:!!found});
+  }
   if(body.op==='read'){
     const head=await query('SELECT revision,modified FROM vault_copies WHERE owner=?',owner).first();
     if(!head)return json({missing:true});

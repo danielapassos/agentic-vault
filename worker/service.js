@@ -21,7 +21,8 @@ const tools=[
  {name:'get_agent_guide_section',
   description:'Read one private guide page. Start with section=index. Read all parts, requires and applicable requiresWhen chapters at one version. END_PAGE marks only this page. Stop on incomplete, unclear or inconsistent guidance. No vault access or authorization.',
   inputSchema:{type:'object',properties:{section:{type:'string',enum:Object.keys(GUIDE_SECTIONS)}},required:['section'],additionalProperties:false},
-  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}}
+  annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
+ ...promptTools
 ];
 async function verify(pub,signature,nonce){
  try{
@@ -84,8 +85,8 @@ async function handle(request,env){
  const verdict=(status,id,fail=false)=>answer({content:[{type:'text',text:JSON.stringify({simulation:true,status,...(id?{id}:{})})}],...(fail?{isError:true}:{})});
  if(mcp){
   if(b.jsonrpc!=='2.0'||typeof b.method!=='string')return rpcError(-32600,'Invalid request');
-  if(b.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities:{tools:{}},serverInfo:{name:'creator-vault',version:'0.9.0'}});
-  if(b.method==='initialize')return answer({instructions:directive,protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'creator-vault',version:'0.9.0'}});
+  if(b.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities:{tools:{}},serverInfo:{name:'creator-vault',version:'0.10.0'}});
+  if(b.method==='initialize')return answer({instructions:directive,protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'creator-vault',version:'0.10.0'}});
   if(b.method==='notifications/initialized')return new Response(null,{status:202});
   if(b.method==='tools/list')return answer({tools});
   if(b.method==='ping')return answer({});
@@ -101,6 +102,7 @@ async function handle(request,env){
    const guidance=(value,isError=false)=>answer({content:[{type:'text',text:value}],...(isError?{isError:true}:{})});
    if(name==='prepare_host_pairing')return handlePrepareTool(env.DB,uid,args,guidance);
    if(name==='stop_hosted_check'||standbyTools.some(tool=>tool.name===name))return handleStandbyTool(env.DB,uid,name,args,guidance);
+   if(promptTools.some(tool=>tool.name===name))return handlePromptTool(env.DB,uid,name,args,guidance);
    if(reviewTools.some(tool=>tool.name===name))return handleReviewTool(env.DB,uid,name,args,guidance);
    if(name==='get_agent_guide'){
      if(args!==undefined&&!exact(args,[]))return guidance('This tool takes no arguments.',true);

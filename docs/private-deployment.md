@@ -8,6 +8,12 @@ Run `npm run build` from the repository root using the [listed prerequisites](..
 
 The development server simulates the owner and uses an in-memory database. Keep it on loopback. The repository omits deployment manifests, account credentials and a standalone identity gateway.
 
+## Set your own address
+
+The public source uses `https://vault.example.invalid/`. In your **private** checkout, set `ownerHome` in `worker/reviews.js` to your fixed HTTPS origin with a trailing slash. Replace the matching example origin in `client/guide-data.js` and `scripts/handbook.mjs` for your private guide. [Review and pin the guide](reviewing-the-guide.md) again before release. Leave the optional relay disabled unless separately secured.
+
+Use a plain origin without a user name, password, token, query or fragment. Never derive it from an incoming host header. The agent can offer the owner `/#sync` or `/#requests`. These links carry no authority. Keep your personal address, project ID, deployment credentials and backups out of public commits.
+
 ## ChatGPT Sites
 
 1. Create a private, server-backed [Site](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites). Use **Just me** where available. Check the audience and editors. If you cannot restrict the Site to the intended owner, stop.

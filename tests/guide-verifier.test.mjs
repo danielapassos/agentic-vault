@@ -20,7 +20,7 @@ const inspection={operation:'native_inspection',section:'connections',conditions
 test('the separately reviewed index still matches every page and the entire public manual',()=>{
   assert.deepEqual(fixtureIndex(pages).manifest,reviewed);
   assert.equal(createHash('sha256').update(manual).digest('hex'),
-    '955915621ab62750b8da2eb1b0cf4e4340380c7c5446b9ce1fc05506e60d1dcf');
+    '494861b8415dc068cf660e1b731e009999ea5ae3efa5c38d5eb59a3fe608de20');
   assert.equal(Object.keys(pages).length,23);
   assert.deepEqual(verifyGuideSelection(pages,hosted),hostPages);
 });

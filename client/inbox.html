@@ -10,7 +10,7 @@
     <div class="accessLinks"><button type="button" id="refreshInbox" class="text">Refresh requests</button><button type="button" id="inboxAccess" class="text">Agent access</button></div>
     <details id="recentPanel" hidden><summary>Recent decisions</summary><div id="recentRows" class="rows"></div></details>
     <details><summary>How agents ask for help</summary>
-      <p class="small">Choose Agent access, add a permission, then copy its instructions to the private task. When it sees a sign-in prompt, it can send a request and show you a reference. You decide what happens next.</p>
+      <p class="small">A connected task can ask in your chat for a one-time handoff. Match its reference here. For repeated requests, use Agent access.</p>
       <a href="/guide#requests">Read the setup guide</a>
     </details>
   </section>
@@ -26,10 +26,12 @@
     <div id="pendingActions">
       <p class="small">Tasks supply their own labels. Check the reference in your original task. Decline an unfamiliar request or an unexpected security warning.</p>
       <p id="pairAdvice" class="small" hidden></p>
+      <label id="onceSelect" class="timeChoice" hidden>Choose a saved login<select id="onceEntry"></select><!--i:down--></label>
       <button class="text" id="reviewUnlock" type="button" hidden>Unlock vault</button>
       <label class="check"><input type="checkbox" id="reviewMatch">I recognize this login, task and reference</label>
       <button class="primary wide" id="allowHandoff" type="button" disabled>Allow private handoff</button>
-      <p class="small">Return to the original task to sign in privately. This allows it to ask for takeover for up to 10 minutes. No password or code is shared.</p>
+      <p class="small" id="handoffDetail">Return to the original task to sign in privately. This allows it to ask for takeover for up to 10 minutes. No password or code is shared.</p>
+      <p class="small" id="onceDetail" hidden>One takeover in the original chat within 10 minutes. You sign in privately. The task receives no password or code.</p>
       <details id="reviewApp">
         <summary>Use Creator Access instead</summary>
         <p class="small">For a separate Agents API session. Pair this login once with your own trusted app. Verification codes stay in the vault. The original ChatGPT tab stays paused.</p>

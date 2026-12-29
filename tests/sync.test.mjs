@@ -56,3 +56,16 @@ test('binary storage accepts a maximum v1 snapshot within D1 row limits',async t
  assert.equal((await send({op:'read',base:null})).file,full);
  assert.equal((await send({op:'put',base:null,file:file(random(16),1800017)})).status,400);
 });
+test('the setup screen can check availability without returning a version, encrypted file, or another owner’s status',async t=>{
+ const send=channel(t),probe={op:'exists',base:null};
+ assert.deepEqual(await send(probe),{status:200,available:false});
+ const a=await send({op:'put',base:null,file:file()});assert(a.revision);
+ assert.deepEqual(await send(probe),{status:200,available:true});
+ assert.deepEqual(await send(probe,{'oai-authenticated-user-id':'second-owner'}),{status:200,available:false});
+ for(const change of [{origin:'https://elsewhere.example'},{'x-creator-sync':'0'},{'oai-authenticated-user-id':''},{'sec-fetch-site':'cross-site'}])
+    assert.equal((await send(probe,change)).status,403);
+ for(const bad of [{...probe,base:a.revision},{...probe,value:'no'}, {op:'exists'}])assert.equal((await send(bad)).status,400);
+ assert.equal((await send({op:'read',base:null})).revision,a.revision);
+ assert((await send({op:'remove',base:a.revision})).removed);
+ assert.deepEqual(await send(probe),{status:200,available:false});
+});

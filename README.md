@@ -14,10 +14,16 @@ You can run your own copy on **ChatGPT Sites** with owner-only access, or on **C
 
 ## Sync your devices
 
-1. In the browser that holds your saved logins, unlock the vault and choose **Set up sync → Turn on sync**. Wait for **Synced**.
+1. Open your private URL with `/#sync` in the browser that holds your saved logins. Unlock the vault, choose **Turn on sync** and wait for **Synced**.
 2. On another trusted device, open the same private URL with the same account in a fresh browser profile. Choose **Open synced vault**, enter the vault passphrase there and select **Open & sync**.
 
-Each device keeps an encrypted copy. Changes sync while the vault is open and unlocked. Drafts stay local. Agents can request help without a synced copy or your passphrase.
+Each device encrypts your logins and authenticator keys locally. Only the encrypted snapshot and its sync metadata go to your private server. Your passphrase and unfinished drafts stay on your device.
+
+## Approve one sign-in
+
+The agent asks in the original conversation. Open **Agent requests**, match the reference, select a saved login and choose **Allow once**. You sign in privately in the original browser. No standing permission or vault sync is required.
+
+A request can only offer a private takeover where the browser supports it. It cannot give the agent your passphrase, passwords or verification codes.
 
 ## Reproduce a missed instruction
 
@@ -49,6 +55,7 @@ The preview gives every local caller the same fictional identity. The server dat
 | Component | What it does |
 | --- | --- |
 | [Vault worker](client/vault-worker.js) | Encrypts entries and local drafts with Web Crypto. Generates 6-digit TOTP codes on device. |
+| [One-time requests](worker/owner-prompts.js) | Lets the owner approve a single handoff and withdraw it until claimed. |
 | [Review inbox](worker/reviews.js) | Checks owner, scope, expiry and revocation before accepting a request. |
 | [Guide reader](scripts/guide-sections.mjs) | Splits the manual into 23 pages with dependencies, byte limits and SHA-256 checks. |
 | [Creator Access](companion/source/) | Optional Python companion for a separate browser session. A trusted process can decrypt an explicitly approved login. |

@@ -173,6 +173,7 @@ window.addEventListener('blur',()=>{maskEntry();coverPassword()});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     maskEntry();coverPassword();$('unlockPhrase').value='';
+    if($('sync').open)$('syncPhrase').value=$('syncRepeat').value='';
     if($('inbox').open)closeDialog($('inbox'));
     if($('access').open)closeDialog($('access'));
     // A file picker or another app can briefly hide the page. Cover the
@@ -233,7 +234,7 @@ $('unlockForm').addEventListener('submit',async event=>{
     if(at!==epoch)return;
     if(record?.revision!==revision){await reload('Vault changed. Unlock the latest version.');return}
     const result=await ask('open',{file:record.file,pass});
-    if(at===epoch){enter(result);if(device)protect('convert')}
+    if(at===epoch){enter(result);if(device&&!returnSync)protect('convert')}
   }catch{
     if(at===epoch){
       terminate();
@@ -243,7 +244,8 @@ $('unlockForm').addEventListener('submit',async event=>{
   }finally{
     if(at===epoch){
       busyState(false);
-      if(unlocked&&returnInbox){returnInbox=false;if(!device)openInbox()}
+      if(unlocked&&returnSync){returnSync=false;reviewSync()}
+      else if(unlocked&&returnInbox){returnInbox=false;if(!device)openInbox()}
       else if(unlocked&&returnAccess){const tab=returnAccess;returnAccess=false;if(!device)openAccess(null,tab==='hosted'?'hosted':false)}
       else if(unlocked&&pendingAdd&&!device)startEntry(pendingAdd==='code');
     }
@@ -458,8 +460,10 @@ function startEntry(codeOnly=false){
 }
 function routeVault(){
   const route=location.hash;
-  if(!['#requests','#access','#hosted','#add','#code'].includes(route)||document.querySelector('dialog[open]'))return;
+  if(!['#requests','#access','#hosted','#add','#code','#sync'].includes(route)||document.querySelector('dialog[open]'))return;
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  if(route==='#sync'){reviewSync();return}
+  returnSync=false;
   if(route==='#requests'){openInbox(true);return}
   if(route==='#hosted'){openAccess(null,'hosted');return}
   if(route==='#access'){openAccess();return}

@@ -63,11 +63,11 @@ function checkPage(page,id,version){
 
 test('one private read-only tool advertises only fixed section IDs and no free-form selector',async()=>{
   const {tools}=await rpc('tools/list',{});
-  assert.equal(tools.length,11);
+  assert.equal(tools.length,14);
   // Frozen from the ten v12 tools, including absence of optional annotations.
   const original=tools.slice(0,10).map(({name,inputSchema,annotations})=>({name,inputSchema,annotations}));
   assert.equal(sha(JSON.stringify(original)),'128c9982a99f9d7e928ae9e10b52fd47c890a50c112f3121b5b5aa6d7d2c0e64');
-  const tool=tools.at(-1);
+  const tool=tools[10];
   assert.equal(tool.name,name);
   assert.deepEqual(tool.annotations,{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false});
   assert.deepEqual(tool.inputSchema,{type:'object',properties:{section:{type:'string',enum:Object.keys(guide().sections)}},

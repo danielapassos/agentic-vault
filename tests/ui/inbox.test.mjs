@@ -100,3 +100,38 @@ test('a decline after lookup prevents a stale app from releasing the encrypted a
  assert.equal(v.downloads.length,0);assert(v.get('pairFile').disabled);
  assert.equal((await f.read(r.id)).status,'declined');
 });
+test('an owner can approve a one-time handoff without creating an Agent access rule or giving a login to the task',async t=>{
+ const f=reviewFixture(t),v=await session(t,f),pass=randomUUID(),secret=randomUUID();
+ await add(v,'instagram',secret,pass);await add(v,'tiktok',randomUUID());
+ const r=await f.rpc('request_one_time_handoff',standard);
+ await open(v);assert(!v.get('onceSelect').hidden);assert(v.get('reviewApp').hidden);
+ assert.equal(v.get('allowHandoff').textContent,'Allow once');
+ assert(v.get('allowHandoff').disabled&&v.get('reviewMatch').disabled);
+ const picker=v.get('onceEntry');assert.equal(picker.value,'');assert.equal(picker.options.length,2);
+ assert(!picker.textContent.includes('tiktok'));assert(picker.textContent.includes('fictional@instagram.invalid'));
+ v.fill('onceEntry',picker.options[1].value);assert(v.get('allowHandoff').disabled);
+ v.click('reviewMatch');assert(!v.get('allowHandoff').disabled);
+ v.fill('onceEntry','');assert(!v.get('reviewMatch').checked&&v.get('allowHandoff').disabled);
+ v.fill('onceEntry',picker.options[1].value);v.click('reviewMatch');v.click('allowHandoff');
+ await v.until(()=>v.get('recentRows').textContent.includes('Approved once'));
+ assert.equal((await f.read(r.id)).status,'approved_once');
+ assert.deepEqual(f.log.map(x=>x.op),['list','approveOnce','list']);
+ for(const s of [pass,secret,'fictional@instagram.invalid'])assert(!JSON.stringify(f.log).includes(s));
+ assert.equal(f.DB.prepare('SELECT count(*) AS n FROM agent_permissions').bind().first().n,0);
+ v.get('recentPanel').open=true;v.click(v.get('recentRows').querySelector('button'));
+ v.click('cancelHandoff');await v.until(()=>v.get('recentRows').textContent.includes('Withdrawn'));
+ assert.equal((await f.read(r.id)).status,'cancelled');
+ assert.equal(v.copies.length+v.downloads.length,0);
+});
+test('one-time requests cannot be approved from an empty profile, a mismatched site or a login without an authenticator',async t=>{
+ const f=reviewFixture(t),v=await session(t,f);
+ await add(v,'tiktok',randomUUID(),randomUUID());await add(v,'instagram',randomUUID());
+ const ask=await f.rpc('request_one_time_handoff',{...standard,signal:'two_factor'});
+ await open(v);assert(v.get('onceSelect').hidden&&v.get('reviewMatch').disabled);
+ assert(v.get('pairFromReview').hidden&&v.get('allowHandoff').disabled);
+ const w=await session(t,f);await open(w);
+ assert(w.get('allowHandoff').disabled&&w.get('reviewMatch').disabled&&w.get('onceSelect').hidden);
+ assert.match(w.get('pairAdvice').textContent,/Sync is optional/);
+ w.click('declineReview');await w.until(()=>w.get('recentRows').textContent.includes('Declined'));
+ assert.equal((await f.read(ask.id)).status,'declined');
+});

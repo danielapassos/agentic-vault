@@ -64,6 +64,8 @@ try {
   assert.equal(status.requestTool, 'request_signin_review');
   const fields = {
     read_signin_review:['id'], request_signin_review:['task','platform','signal','permission'],
+    get_sync_link:[], request_one_time_handoff:['task','platform','signal'],
+    claim_one_time_handoff:['task','platform','signal','id'],
     prepare_host_pairing:['task','platform','preparation'],
     stop_hosted_check:['task','platform','run','trigger'],
     read_hosted_check:['task','platform','run','trigger'],

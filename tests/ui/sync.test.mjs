@@ -48,7 +48,7 @@ async function start(v,pass=null){
   await v.until(()=>!v.get('sync').open,'start sync');
 }
 async function join(v,pass){
-  v.click('join');v.fill('syncPhrase',pass);v.click('syncSubmit');
+  v.click('join');await v.until(()=>!v.get('syncSecret').hidden,'existing copy');v.fill('syncPhrase',pass);v.click('syncSubmit');
   await v.until(()=>!v.get('sync').open&&!v.get('lock').hidden,'open synced vault');
 }
 async function rename(v,name){
@@ -67,7 +67,7 @@ test('independent profiles share only encrypted snapshots, need a passphrase and
  await create(a,pass,pw);assert.equal(cloud.sent.length,0);
  await start(a);
  assert.equal(a.get('syncBadge').textContent,'Synced');
- b.click('join');b.fill('syncPhrase',randomUUID());b.click('syncSubmit');
+ b.click('join');await b.until(()=>!b.get('syncSecret').hidden,'existing copy');b.fill('syncPhrase',randomUUID());b.click('syncSubmit');
  await b.until(()=>!b.get('syncError').hidden,'incorrect pass');
  assert.equal(await b.record(),undefined);
  b.fill('syncPhrase',pass);b.click('syncSubmit');
@@ -104,7 +104,7 @@ test('lost receipts converge without a second mutation, deleted copies do not re
  await rename(b,'Local only');await b.until(()=>b.get('syncBadge').textContent==='Synced copy removed','deleted upstream');
  b.click('syncQuick');b.click('disconnect');b.click('syncSubmit');await b.until(()=>!b.get('sync').open);
  assert.equal((await b.record()).sync,null);assert(b.get('accounts').textContent.includes('Local only'));
- const c=await session(t,serverState);c.click('join');c.fill('syncPhrase',pass);c.click('syncSubmit');
+ const c=await session(t,serverState);c.click('join');assert(c.get('syncSecret').hidden);
  await c.until(()=>!c.get('syncError').hidden);assert(c.get('syncError').textContent.includes('No synced vault'));
 });
 test('passkey-only vault switches by explicit choice and can be read on another device',async t=>{
@@ -174,4 +174,52 @@ test('an encrypted local draft is excluded from sync, exported backup and a seco
   restored.fill('first',backupPass);restored.click('finish');
   await restored.until(()=>restored.get('accounts').children.length===1);
   assert(restored.get('drafts').hidden);assert(!restored.get('accounts').textContent.includes(name));
+});
+test('the link asks the original owner to opt in and checks the second device before any passphrase entry',async t=>{
+ const cloud=server(t),pass=randomUUID(),pw=randomUUID(),first=await session(t,cloud);
+ await create(first,pass,pw);first.click('lock');await first.until(()=>!first.get('locked').hidden);
+ const second=await session(t,{...cloud,fragment:'#sync'});
+ await second.until(()=>!second.get('syncError').hidden,'no cloud copy');
+ assert(second.get('syncError').textContent.includes('No synced vault'));
+ assert(second.get('syncSecret').hidden&&second.get('syncCancel').hidden);
+ assert.equal(await second.record(),undefined);
+ const original=await session(t,{...cloud,db:first.db,fragment:'#sync'});
+ assert(!original.get('sync').open);assert.match(original.get('reason').textContent,/encrypted sync/);
+ original.fill('unlockPhrase',pass);original.click('unlock');
+ await original.until(()=>original.get('sync').open,'owner approval');
+ assert.equal(original.get('syncSubmit').textContent,'Turn on sync');
+ assert.equal(original.get('syncSecret').hidden,true);
+ assert.deepEqual(cloud.sent.map(s=>JSON.parse(s)),[{op:'exists',base:null}]);
+ assert(!(await original.record()).sync);
+ original.click('syncSubmit');await original.until(()=>original.get('syncBadge').textContent==='Synced');
+ assert.deepEqual(cloud.sent.map(s=>JSON.parse(s).op),['exists','put']);
+ second.click('syncSubmit');await second.until(()=>!second.get('syncSecret').hidden,'second device ready');
+ assert.deepEqual(cloud.sent.map(s=>JSON.parse(s).op),['exists','put','exists']);
+ assert.equal(await second.record(),undefined);
+ second.fill('syncPhrase',pass);second.click('syncSubmit');
+ await second.until(()=>second.get('accounts').textContent.includes(mark),'opened personal vault');
+ assert.equal((await original.record()).file,(await second.record()).file);
+ for(const s of [pw,pass,mark,seed,'one@example.invalid','287082'])assert(!cloud.sent.join(' ').includes(s));
+ assert.equal(second.w.location.hash,'');
+ assert.equal(original.w.location.hash,'');
+});
+test('an offline availability check can be retried, without treating a network error as a missing vault',async t=>{
+ const cloud=server(t);cloud.state.offline=true;
+ const v=await session(t,{...cloud,fragment:'#sync'});
+ await v.until(()=>!v.get('syncSubmit').hidden&&v.get('syncDetail').textContent.includes('Couldn’t check'));
+ assert(v.get('syncSecret').hidden&&v.get('syncError').hidden);
+ cloud.state.offline=false;v.click('syncSubmit');
+ await v.until(()=>!v.get('syncError').hidden);
+ assert(v.get('syncSecret').hidden&&v.get('syncError').textContent.includes('No synced vault'));
+ assert.deepEqual(cloud.sent.map(s=>JSON.parse(s).op),['exists','exists']);
+ assert.equal(await v.record(),undefined);
+});
+test('the owner can dismiss the original-device setup without sending a vault or changing local state',async t=>{
+ const cloud=server(t),pass=randomUUID(),v=await session(t,cloud);
+ await create(v,pass);const initial=await v.record();
+ v.w.location.hash='#sync';
+ await v.until(()=>v.get('sync').open,'review setup');
+ v.click(v.get('sync').querySelector('[data-close]'));
+ assert.equal(v.get('sync').open,false);
+ assert.deepEqual(await v.record(),initial);assert.deepEqual(cloud.sent,[]);
 });

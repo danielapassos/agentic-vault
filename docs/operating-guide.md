@@ -27,6 +27,10 @@ Drafts share the active vault’s non-exportable AES-GCM key with independent ra
 
 ## Encrypted sync
 
+When the owner asks about device sync, the agent can call `get_sync_link` with no arguments. Ask for permission in that same private conversation and show the link once. The tool returns a fixed owner destination. It cannot discover a vault, transfer it, detect a successful sync or authorize access. Only the owner opens the link on trusted personal devices. Never enter a vault passphrase in an agent browser.
+
+The `/#sync` route opens setup on the original device. A new profile first asks whether a copy exists under this Site identity. The server returns one boolean. If the copy is absent, finish setup in the original browser and choose **Check again** on the new device. A missing copy says nothing about the passphrase.
+
 On an unlocked vault, choose **Settings → Encrypted sync → Set up → Turn on sync**. A device-only vault is re-encrypted using the new vault passphrase and locked. The cloud copy is optional. A fresh browser with the same Site account can choose **Open synced vault** and enter the passphrase. Sync does not run while locked.
 
 - Only the authenticated owner can use the POST endpoint. The Site stores one sealed v1 snapshot with a salt, nonce, opaque revision and timestamp, keyed by a hash of the scoped Site identity. The app never sends the vault passphrase to the sync endpoint.
@@ -52,6 +56,18 @@ The private host presents a per-pairing proof on every request. A D1 transaction
 After building the Site, run both tests/interop.py and tests/interop-standby.py from the companion source directory with PYTHONPATH=. and its tested dependencies. The latter drives the owner UI, WebCrypto worker, SQL and plugin tools, trusted host and SDK on mocked transports. No live social service or API is part of either test.
 
 ## Agent access and sign-in requests
+
+### One sign-in
+
+1. Require explicit owner permission in the original private task, an authorized browser that supports private takeover, the complete guide and a confirmed login or authenticator prompt. Never use a one-time request for a status check, to bypass an existing rule or after a hold, refusal, warning or uncertain outcome.
+2. Where no rule was issued, call `request_one_time_handoff` once with the exact task, platform and signal. Show only the short reference and the Requests link in this conversation. Keep the full receipt private. The request waits up to 15 minutes. Task names are self-reported.
+3. The owner compares the task, site, prompt and reference, selects the correct local account, confirms the match and chooses **Allow once**. Decline anything unfamiliar. The owner can withdraw this approval until claimed.
+4. On the original connection, use `read_signin_review` with the original receipt. For a matching `approved_once` only, recheck the prompt and call `claim_one_time_handoff` once with the exact same fields and id. Only a fresh matching `handoff` permits offering private takeover. The approval expires after 10 minutes. Never retry. The owner completes sign-in privately.
+5. A claim can succeed once. It cannot prove a takeover occurred, attest to the chat's identity, clear a hold, create a saved rule, enable sync or unlock any credentials. After the owner returns, check the actual browser within the task’s scope.
+
+The private review store keeps the task and prompt categories, owner digest, opaque ID, timestamps, decision and an account digest on approval. Requests appear for up to 48 hours and old rows are pruned on later requests. Approving a one-time handoff cannot prepare an export or trigger a companion.
+
+### Saved permissions
 
 The owner controls permissions at **/#access** or **Agent access** on a supported saved login. Sign-in help, two-factor help and optional one-use companion pairing are independent choices. Pairing requires sign-in help. A code-only login can have 2FA help without saving a password. Each grant selects one login, one task and an expiry of 1, 8, 24, 168 or 720 hours. Up to 48 current rules are supported. The observation-only sign-in check remains excluded. The Site never creates or edits scheduled tasks. Use **/guide#requests** for a read-only connection test. A connection on another device or chat cannot prove a scheduled task has permission to call any particular tool.
 

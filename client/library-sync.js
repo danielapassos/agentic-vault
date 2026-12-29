@@ -1,13 +1,14 @@
 // The sync server receives v1 ciphertext only. The existing revision in the
 // local transaction is separate from the opaque version of the cloud copy.
+let returnSync=false,syncCheck=0;
 let link=null,syncTask=null,syncTimer=0,syncController=null,syncView='',syncState='idle';
 const versionOK=value=>typeof value==='string'&&/^[0-9a-f]{32}$/.test(value);
 const needsReview=()=>['changed','gone','unreadable'].includes(syncState);
 function resetSyncForm(){
-  $('syncForm').reset();message('syncError');syncView='';$('sync').querySelector('details').open=false;
+  syncCheck++;$('syncForm').reset();message('syncError');syncView='';$('sync').querySelector('details').open=false;
 }
 function cancelSync(){
-  clearTimeout(syncTimer);syncController?.abort();syncController=null;
+  returnSync=false;clearTimeout(syncTimer);syncController?.abort();syncController=null;
   syncState='idle';syncTask=null;resetSyncForm();
 }
 function paintSync(){
@@ -37,10 +38,11 @@ function showSync(view){
     idle:link?.dirty?'Your edits are saved on this device and waiting to upload.':'Your vault syncs while unlocked. On a second device, open this private Site, choose Open synced vault, then enter your vault passphrase.'
   };
   const [title,body,button]={
+    probe:['Encrypted sync','Checking for a synced vault…','Check again'],
     join:['Open synced vault','Use the vault passphrase from the first device. This browser will keep its own encrypted copy.','Open & sync'],
     enable:['Sync across devices',change?
       'Choose one vault passphrase for all devices. This replaces your previous device unlock. Only your encrypted vault is uploaded to this private Site.':
-      'Your encrypted vault will be saved to this private Site. Use your current vault passphrase on each device. The passphrase stays on your device.','Turn on sync'],
+      'Save an encrypted copy to this private Site. Open this same URL on your other trusted device with the same account and vault passphrase. The passphrase stays on your device.','Turn on sync'],
     manage:['Encrypted sync',summary[syncState],'Sync now'],
     disconnect:['Stop syncing here?','This browser will keep its local copy. Other devices and the synced copy will stay as they are.','Stop syncing'],
     remove:['Delete synced copy?','This removes the encrypted copy from this Site for all devices. Local vaults and downloaded backups remain.','Delete synced copy'],
@@ -52,8 +54,8 @@ function showSync(view){
   text('syncLabel',change?'New vault passphrase':'Vault passphrase');
   show('syncBackup',manage&&needsReview());show('takeRemote',manage&&syncState==='changed');
   show('disconnect',manage);show('removeRemote',manage&&!needsReview()&&!link?.dirty);
-  show('syncCancel',!manage&&!enable&&!join);
-  show('syncSubmit',!(manage&&needsReview()));
+  show('syncCancel',!manage&&!enable&&!join&&view!=='probe');
+  show('syncSubmit',view!=='probe'&&!(manage&&needsReview()));
   text('syncSubmit',button);
   $('syncSubmit').className=['remove','replace'].includes(view)?'destructive wide':'primary wide';
   $('syncSubmit').disabled=!!syncTask;
@@ -61,7 +63,7 @@ function showSync(view){
   if(join||change)$('syncPhrase').focus();
 }
 async function syncCall(op,base,file){
-  if(!['read','put','remove'].includes(op))throw Error('invalid');
+  if(!['exists','read','put','remove'].includes(op))throw Error('invalid');
   const body={op,base};
   if(op==='put'){
     const x=JSON.parse(file);
@@ -78,6 +80,10 @@ async function syncCall(op,base,file){
       headers:{'content-type':'application/json','x-creator-sync':'1'},body:JSON.stringify(body)});
     if(!res.ok&&res.status!==409)throw Error('offline');
     const response=await res.json();
+    if(op==='exists'){
+      if(!res.ok||typeof response?.available!=='boolean')throw Error('offline');
+      return {available:response.available};
+    }
     if(response?.missing===true)return {missing:true};
     if(res.status===409)return {conflict:true};
     if(op==='remove'&&response?.removed===true)return {removed:true};
@@ -144,18 +150,47 @@ async function syncNow(manual=false){
   return syncTask;
 }
 window.addEventListener('online',()=>scheduleSync());
-on('syncQuick',()=>showSync(link?'manage':'enable'));
-on('manageSync',()=>showSync(!revision?'join':link?'manage':'enable'));
-on('join',()=>showSync('join'));
+on('syncQuick',reviewSync);
+// A setup link is only navigation. Opening it cannot upload, download or
+// replace a vault. Check for the owner's snapshot before asking for a secret.
+async function reviewSync(){
+  if(busy||document.hidden)return;
+  if(revision){
+    if(unlocked){showSync(link?'manage':'enable');return}
+    returnInbox=returnAccess=false;pendingAdd='';returnSync=true;
+    text('reason','Unlock this browser to review encrypted sync.');
+    $(device?'unlock':'unlockPhrase').focus();return;
+  }
+  if(unlocked||syncTask)return;
+  resetSyncForm();showSync('probe');
+  const attempt=syncCheck,at=epoch;
+  const active=()=>at===epoch&&attempt===syncCheck&&!revision&&!unlocked&&
+    $('sync').open&&syncView==='probe';
+  try{
+    const result=await syncCall('exists',null);
+    if(!active())return;
+    if(result.available&&!document.hidden){showSync('join');return}
+    if(result.available){text('syncDetail','Check again to open the synced vault.');show('syncSubmit');return}
+    text('syncDetail','Use the same private Site and ChatGPT account on both devices.');
+    message('syncError','No synced vault yet. In the browser with your saved logins, unlock the vault and choose Set up sync, then Turn on sync. Wait for Synced before checking again here.');
+  }catch{
+    if(!active())return;
+    text('syncDetail','Couldn’t check this Site. Check your connection and sign-in.');
+  }
+  if(active())show('syncSubmit');
+}
+on('manageSync',reviewSync);
+on('join',reviewSync);
 on('disconnect',()=>{if(!syncTask&&!busy)showSync('disconnect')});
 on('removeRemote',()=>{if(!syncTask&&!busy)showSync('remove')});
 on('takeRemote',()=>{if(!syncTask&&!busy)showSync('replace')});
-on('syncCancel',()=>{if(!busy)showSync('manage')});
+on('syncCancel',()=>{if(!busy&&link)showSync('manage')});
 on('syncBackup',()=>{if(!busy){closeDialog($('sync'));protect('backup')}});
 $('syncForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(busy||syncTask)return;
   message('syncError');
+  if(syncView==='probe'){if(!$('syncSubmit').hidden)await reviewSync();return}
   if(syncView==='manage'){await syncNow(true);return}
   const action=syncView,at=epoch;
   const pass=$('syncPhrase').value,repeat=$('syncRepeat').value;
