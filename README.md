@@ -4,9 +4,7 @@
 
 A local-first password manager and authenticator with an inbox for agent sign-in requests. An agent can ask for help with a specific account. The owner controls the decision. The agent tools have no endpoint for reading passwords, setup keys or codes.
 
-**Experimental. Use fictional data.** This project hasn’t had an independent security audit. The local preview simulates identity. Keep it on loopback.
-
-[Watch the cards with sound](assets/creator-vault.mp4) · [Operating guide](docs/operating-guide.md) · [Security boundaries](SECURITY.md)
+[Motion with sound](assets/creator-vault.mp4) &nbsp; [Operating guide](docs/operating-guide.md) &nbsp; [Security](SECURITY.md)
 
 ## Reproduce a missed instruction
 
